@@ -1,0 +1,183 @@
+<resources>
+    <string name="app_name">Kboard - မြန်မာကီးဘုတ်</string>
+    <string name="ime_name">Kboard - မြန်မာကီးဘုတ်</string>
+    <string name="ime_subtype_myanmar">မြန်မာ (Unicode)</string>
+    <string name="ime_subtype_english">English (QWERTY)</string>
+
+    <!-- Navigation -->
+    <string name="nav_type">စာရိုက်ရန်</string>
+    <string name="nav_setup">တပ်ဆင်ရန်</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Status & Setup -->
+    <string name="status_ready">System keyboard ဖွင့်ထားသည်</string>
+    <string name="status_enabled_not_selected">ဖွင့်ပြီး · ပြောင်းရန်နှိပ်ပါ</string>
+    <string name="status_not_enabled">Offline မြန်မာ Keyboard · Settings တွင် ဖွင့်ပါ</string>
+    <string name="action_enable_keyboard">Kboard ဖွင့်ရန်</string>
+    <string name="action_switch_keyboard">Keyboard ရွေးရန်</string>
+    <string name="setup_hero_title">Myanmar Unicode Keyboard</string>
+    <string name="setup_hero_subtitle">ရိုးရှင်းသော Layout၊ Visual စာရိုက်စနစ်၊ Emoji များ၊ 100% Offline နှင့် ကြော်ငြာမပါ။</string>
+    <string name="setup_step_1_title">၁။ Kboard ကို ဖွင့်ပါ</string>
+    <string name="setup_step_1_desc">Android On-Screen Keyboard Settings ထဲတွင် Kboard ကို ဖွင့်ပေးပါ။</string>
+    <string name="setup_step_2_title">၂။ Input Method ရွေးချယ်ပါ</string>
+    <string name="setup_step_2_desc">System picker မှ Kboard ကို လက်ရှိသုံးမည့် Keyboard အဖြစ် ရွေးချယ်ပါ။</string>
+    <string name="setup_step_done">ပြီးပါပြီ</string>
+
+    <!-- Typing Studio -->
+    <string name="studio_title">Typing Studio</string>
+    <string name="studio_subtitle_offline">Offline · ကြော်ငြာမပါ</string>
+    <string name="studio_placeholder">မြန်မာစာ စတင်ရိုက်ကြည့်ပါ… Start typing Myanmar Unicode</string>
+    <string name="studio_syllables">%1$d လုံး</string>
+    <string name="studio_mode_builtin">Built-in Pad</string>
+    <string name="studio_mode_system">System IME စမ်းရန်</string>
+    <string name="studio_system_hint">Android system keyboard ကို စမ်းသပ်ရန် အပေါ်မှ စာရိုက်ကွက်ကို နှိပ်ပါ။</string>
+    <string name="ime_chip_active">IME ဖွင့်ထားသည်</string>
+    <string name="ime_chip_switch">IME ပြောင်းရန်</string>
+    <string name="ime_chip_enable">IME ဖွင့်ရန်</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_clear">ရှင်းရန်</string>
+    <string name="copied_snackbar">Unicode စာသားကို Copy ကူးပြီးပါပြီ</string>
+    <string name="cd_copy_text">စာသား Copy ကူးရန်</string>
+    <string name="cd_clear_text">စာသား ရှင်းရန်</string>
+    <string name="cd_hero_art">မြန်မာဗိသုကာ ဒီဇိုင်းပုံ</string>
+
+    <!-- Tips & Privacy -->
+    <string name="tips_section_title">စာရိုက်နည်း အတိုကောက်များ</string>
+    <string name="tip_reorder_title">Auto Order Correction (Visual နှင့် Phonetic)</string>
+    <string name="tip_reorder_desc">Visual စနစ် (ေ + က → ကေ၊ ြ + မ → မြ) ဖြစ်စေ Phonetic စနစ် (က + ေ → ကေ၊ မ + ြ → မြ) ဖြစ်စေ နှစ်မျိုးလုံးဖြင့် ရိုက်နိုင်ပြီး စာလုံးအစီအစဉ်ကို အလိုအလျောက် ပြင်ပေးပါသည်။ Settings တွင် အဖွင့်/အပိတ် လုပ်နိုင်ပါသည်။</string>
+    <string name="tip_longpress_title">Long-Press နှင့် Spacebar Cursor ရွှေ့ခြင်း</string>
+    <string name="tip_longpress_desc">ခလုတ်တစ်ခုကို ဖိထားပါက ညာဘက်အပေါ်ထောင့်ရှိ စာလုံး (ဥပမာ တ→ဝ၊ ေ→ဗ၊ ါ→ွ) ကို ရိုက်နိုင်ပြီး Spacebar ကို ဘယ်/ညာ ပွတ်ဆွဲ၍ Cursor ကို ရှေ့နောက် ရွှေ့နိုင်ပါသည်။</string>
+    <string name="tip_patsint_title">ပါဌ်ဆင့် ရိုက်နည်း</string>
+    <string name="tip_patsint_desc">Shift နှိပ်ရန်မလိုဘဲ အဓိကခလုတ်တန်းမှ ္ ကို တိုက်ရိုက်နှိပ်၍ ပါဌ်ဆင့်စာလုံးများ အလွယ်တကူ ရိုက်နိုင်ပါသည်။</string>
+    <string name="privacy_badge_title">100% Offline · အင်တာနက် မလိုပါ</string>
+    <string name="privacy_badge_desc">Kboard သည် Internet၊ Storage သို့မဟုတ် ကိုယ်ရေးအချက်အလက် Permission များ မတောင်းခံပါ။ ကြော်ငြာနှင့် Tracker များ မပါဝင်ဘဲ သင့်ဖုန်းအတွင်း၌သာ အလုပ်လုပ်ပါသည်။</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Keyboard Settings</string>
+    <string name="settings_language_section">App ဘာသာစကား (Language)</string>
+    <string name="setting_app_language_title">Settings ဘာသာစကား</string>
+    <string name="setting_app_language_desc">Settings နှင့် App မီနူးများကို English နှင့် မြန်မာဘာသာကြား ပြောင်းလဲရန်</string>
+    <string name="settings_theme_section">Keyboard Theme</string>
+    <string name="theme_auto_title">Auto (System)</string>
+    <string name="theme_auto_subtitle">ဖုန်း၏ Light နှင့် Dark mode အတိုင်း အလိုအလျောက် ပြောင်းပေးသည်</string>
+    <string name="theme_device_dark">လက်ရှိ ဖုန်းသည် Dark mode ဖြစ်နေသည်</string>
+    <string name="theme_device_light">လက်ရှိ ဖုန်းသည် Light mode ဖြစ်နေသည်</string>
+    <string name="theme_jade_title">Jade Light</string>
+    <string name="theme_jade_subtitle">နွေးထွေးသော အဖြူနှင့် ကျောက်စိမ်းရောင်</string>
+    <string name="theme_lacquer_title">Lacquer Dark</string>
+    <string name="theme_lacquer_subtitle">အနက်ရောင်နှင့် တောက်ပသော ကျောက်စိမ်း</string>
+    <string name="theme_amber_title">Golden Amber</string>
+    <string name="theme_amber_subtitle">သဲကျောက်ရောင်နှင့် ရွှေဝါရောင်</string>
+    <string name="theme_minimal_title">Pure Minimal</string>
+    <string name="theme_minimal_subtitle">ကြည်လင်ပြတ်သားသော အဖြူအမည်း</string>
+    <string name="settings_typing_section">စာရိုက်စွမ်းဆောင်ရည်</string>
+    <string name="setting_auto_order_title">Auto Order Correction</string>
+    <string name="setting_auto_order_desc">Visual (ေ+က) နှင့် Phonetic (က+ေ) နှစ်မျိုးလုံးဖြင့် ရိုက်နိုင်ပြီး လိုအပ်သည့်အခါ စာလုံးမှန်အောင် အလိုအလျောက် ပြင်ပေးမည်</string>
+    <string name="setting_typing_style_title">မြန်မာစာရိုက်ပုံစံ (Manual Order)</string>
+    <string name="setting_typing_style_desc">Auto Order Correction ပိတ်ထားသည့်အခါ အသုံးပြုမည့် ပုံသေစာရိုက်ပုံစံကို ရွေးချယ်ပါ</string>
+    <string name="typing_style_auto">Auto (Visual + Phonetic)</string>
+    <string name="typing_style_visual">Visual (ေ+က)</string>
+    <string name="typing_style_logical">Phonetic (က+ေ)</string>
+    <string name="setting_suggestions_title">Offline စာလုံးအကြံပြုချက်</string>
+    <string name="setting_suggestions_desc">ခလုတ်များအပေါ်တွင် မြန်ဆန်သော Offline မြန်မာနှင့် English စာလုံးအကြံပြုချက်များ ပြသမည်</string>
+    <string name="setting_number_row_title">ဂဏန်းတန်း သီးသန့်ပြသရန်</string>
+    <string name="setting_number_row_desc">Keyboard အပေါ်ဆုံးတွင် ၁–၀ (သို့မဟုတ် 1–0) ဂဏန်းတန်းကို ပြသမည်</string>
+    <string name="setting_hints_title">Long-Press စာလုံးအရိပ်အမြွက်</string>
+    <string name="setting_hints_desc">ခလုတ်ထောင့်များတွင် ဖိနှိပ်ရိုက်နိုင်သော စာလုံးအသေးများ ပြသမည်</string>
+    <string name="setting_haptic_title">ခလုတ်နှိပ် Haptic တုန်ခါမှု</string>
+    <string name="setting_haptic_desc">ခလုတ်များနှိပ်သည့်အခါ ညင်သာသော တုန်ခါမှုဖြင့် အသိပေးမည်</string>
+    <string name="setting_haptic_strength">တုန်ခါမှု အား (Vibration Intensity)</string>
+    <string name="haptic_subtle">ညင်သာ</string>
+    <string name="haptic_balanced">အလယ်အလတ်</string>
+    <string name="haptic_crisp">ပြတ်သား</string>
+    <string name="settings_layout_section">Layout နှင့် အရွယ်အစား</string>
+    <string name="setting_key_height">ခလုတ်အမြင့် (Key Height)</string>
+    <string name="key_height_compact">အသေး</string>
+    <string name="key_height_standard">ပုံမှန်</string>
+    <string name="key_height_tall">အမြင့်</string>
+    <string name="setting_default_lang">မူလ Keyboard ဘာသာစကား</string>
+    <string name="setting_split_wide_title">Tablet နှင့် Foldable အတွက် Split Layout</string>
+    <string name="setting_split_wide_desc">မျက်နှာပြင်ကျယ်သော စက်များတွင် လက်မဖြင့်ရိုက်ရလွယ်ကူစေရန် ဘယ်/ညာ ခွဲပြသမည်</string>
+
+    <!-- Support & Donate -->
+    <string name="settings_support_section">အားပေးလှူဒါန်းရန် (Donate)</string>
+    <string name="donate_card_title">Kboard ကို အားပေးရန် (မိမိသဘောဆန္ဒအလျောက်)</string>
+    <string name="donate_card_desc">Kboard သည် 100% အခမဲ့၊ Offline ဖြစ်ပြီး ကြော်ငြာမပါပါ။ ဆက်လက်ဖန်တီးနိုင်ရန် KPay မှတစ်ဆင့် စေတနာရှိသလောက် အားပေးလှူဒါန်းနိုင်ပါသည်။</string>
+    <string name="donate_kpay_label">KPay နံပါတ်</string>
+    <string name="donate_kpay_number">09420150196</string>
+    <string name="donate_copy_button">Copy ကူးရန်</string>
+    <string name="donate_copied_button">Copy ကူးပြီး</string>
+    <string name="donate_copied_snackbar">KPay နံပါတ် 09420150196 ကို Copy ကူးပြီးပါပြီ</string>
+    <string name="donate_thanks_note">အားပေးမှုအတွက် အထူးကျေးဇူးတင်ပါသည်။</string>
+
+    <!-- Keyboard & Emoji Accessibility -->
+    <string name="cd_key_shift">Shift</string>
+    <string name="cd_key_backspace">Backspace</string>
+    <string name="cd_key_enter">Enter</string>
+    <string name="cd_key_space">Space · ဘယ်/ညာ ပွတ်ဆွဲ၍ Cursor ရွှေ့ရန်</string>
+    <string name="cd_key_language">ဘာသာစကား ပြောင်းရန်</string>
+    <string name="cd_key_symbols">သင်္ကေတနှင့် ဂဏန်းများ ပြောင်းရန်</string>
+    <string name="cd_key_emoji">Emoji keyboard</string>
+    <string name="cd_emoji_back">စာလုံး Keyboard သို့ ပြန်သွားရန်</string>
+    <string name="cd_toggle_split">Split keyboard layout ပြောင်းရန်</string>
+    <string name="cd_key_settings">Keyboard Settings ဖွင့်ရန်</string>
+    <string name="space_cursor_hint">◀ Cursor ▶</string>
+
+    <!-- User Guide -->
+    <string name="setting_user_guide_title">အသုံးပြုနည်း လမ်းညွှန် (User Guide)</string>
+    <string name="setting_user_guide_desc">Kboard ၏ စာရိုက်စနစ်၊ ခလုတ်လုပ်ဆောင်ချက်၊ Emoji နှင့် Settings အားလုံးကို လေ့လာရန်</string>
+    <string name="guide_screen_title">အသုံးပြုနည်း လမ်းညွှန်</string>
+    <string name="guide_screen_subtitle">Feature များနှင့် Settings အားလုံး</string>
+    <string name="cd_guide_back">Settings သို့ ပြန်သွားရန်</string>
+    <string name="guide_cat_all">အားလုံး</string>
+    <string name="guide_cat_typing">စာရိုက်စနစ်</string>
+    <string name="guide_cat_gestures">ခလုတ်နှင့် Gesture</string>
+    <string name="guide_cat_settings">Settings</string>
+    <string name="guide_cat_privacy">Setup နှင့် Privacy</string>
+
+    <string name="guide_section_typing">မြန်မာ Unicode စာရိုက်စနစ်</string>
+    <string name="guide_auto_order_title">Auto Order Correction (Visual + Phonetic)</string>
+    <string name="guide_auto_order_desc">Visual စနစ် (ဗျည်းမတိုင်မီ ေ သို့မဟုတ် ြ အရင်ရိုက်ခြင်း) ဖြစ်စေ Phonetic စနစ် (ဗျည်းအရင်ရိုက်ခြင်း) ဖြစ်စေ နှစ်မျိုးလုံး ရော၍ရိုက်နိုင်ပြီး Kboard မှ Unicode စာလုံးအစီအစဉ်ကို အလိုအလျောက် ပြင်ပေးပါသည်။ Settings တွင် အဖွင့်/အပိတ် လုပ်နိုင်ပါသည်။</string>
+    <string name="guide_auto_order_example">Visual: ေ+က → ကေ၊ ြ+မ → မြ  |  Phonetic: က+ေ → ကေ၊ မ+ြ → မြ  |  ဥ+ီ → ဦ</string>
+    <string name="guide_manual_order_title">Manual Typing Order</string>
+    <string name="guide_manual_order_desc">Auto Order Correction ပိတ်ထားသည့်အခါ ပုံသေ Visual (ေ+က) သို့မဟုတ် Phonetic (က+ေ) စာရိုက်စနစ် တစ်ခုခုကို စိတ်ကြိုက်ရွေးချယ်အသုံးပြုနိုင်ပါသည်။</string>
+    <string name="guide_patsint_title">ပါဌ်ဆင့် ရိုက်နည်း (္)</string>
+    <string name="guide_patsint_desc">Shift နှိပ်ရန်မလိုဘဲ အဓိကခလုတ်တန်းမှ ္ ခလုတ်ကို တိုက်ရိုက်နှိပ်ပြီး နောက်ဗျည်းကိုရိုက်ပါက ပါဌ်ဆင့်စာလုံး အလွယ်တကူ ဖြစ်သွားပါမည်။</string>
+    <string name="guide_patsint_example">မ + ္ + မ → မ္မ  |  ေ + က + ္ + က → က္ကေ</string>
+    <string name="guide_suggestions_title">Offline စာလုံးအကြံပြုချက် (Suggestions)</string>
+    <string name="guide_suggestions_desc">Keyboard အပေါ်ဘားတွင် မြန်ဆန်သော 100% Offline မြန်မာနှင့် English စာလုံးအကြံပြုချက်များ ပြသပေးပါသည်။ နှိပ်လိုက်ရုံဖြင့် စာလုံးထည့်သွင်းနိုင်ပြီး Settings တွင် အဖွင့်/အပိတ် လုပ်နိုင်ပါသည်။</string>
+
+    <string name="guide_section_gestures">ခလုတ်များ၊ Gesture နှင့် Emoji</string>
+    <string name="guide_spacebar_cursor_title">Spacebar ဖြင့် Cursor ရွှေ့ခြင်း</string>
+    <string name="guide_spacebar_cursor_desc">Spacebar ပေါ်တွင် ဘယ် သို့မဟုတ် ညာသို့ ပွတ်ဆွဲ၍ စာသားအတွင်း Cursor ကို ရှေ့နောက် ချောမွေ့စွာ ရွှေ့နိုင်ပါသည်။ Emoji panel ထဲတွင်လည်း အသုံးပြုနိုင်ပါသည်။</string>
+    <string name="guide_spacebar_cursor_example">◀ Spacebar ကို ဘယ် / ညာ ပွတ်ဆွဲပါ ▶</string>
+    <string name="guide_longpress_title">Long-Press ဖိနှိပ်စာလုံးများ</string>
+    <string name="guide_longpress_desc">Shift နှိပ်ရန်မလိုဘဲ မည်သည့်ခလုတ်ကိုမဆို ခဏဖိထားပါက ညာဘက်အပေါ်ထောင့်ရှိ စာလုံးအသေးကို တိုက်ရိုက်ရိုက်နိုင်ပါသည်။</string>
+    <string name="guide_longpress_example">တ ဖိထား → ဝ  |  ေ ဖိထား → ဗ  |  ါ ဖိထား → ွ</string>
+    <string name="guide_emoji_title">Offline Emoji Picker</string>
+    <string name="guide_emoji_desc">အောက်ဆုံးတန်းရှိ Emoji ခလုတ်ကို နှိပ်၍ မကြာသေးမီကသုံးထားသော Emoji များနှင့် အမျိုးအစား ၆ မျိုးကို အင်တာနက်မလိုဘဲ ရွေးချယ်အသုံးပြုနိုင်ပါသည်။ စာလုံးပြန်ရိုက်ရန် ကခ / ABC ကိုနှိပ်ပါ။</string>
+    <string name="guide_lang_switch_title">ဘာသာစကားနှင့် သင်္ကေတ ပြောင်းခြင်း</string>
+    <string name="guide_lang_switch_desc">ဘာသာစကားခလုတ် (🌐 EN / မြန်မာ) ကိုနှိပ်၍ မြန်မာနှင့် English ပြောင်းနိုင်ပြီး ဖိထားပါက အခြား Android Keyboard သို့ ပြောင်းနိုင်ပါသည်။ ဂဏန်းနှင့် သင်္ကေတများအတွက် ၁၂၃ / 123 ကိုနှိပ်ပါ။</string>
+    <string name="guide_shift_backspace_title">Shift Lock နှင့် Backspace</string>
+    <string name="guide_shift_backspace_desc">Shift ကို တစ်ချက်နှိပ်၍ အပေါ်စာလုံးရိုက်နိုင်ပြီး နှစ်ချက်ဆက်နှိပ်ပါက Shift Lock ကျသွားပါမည်။ Backspace ကို တစ်ချက်နှိပ်၍ စာလုံး သို့မဟုတ် Emoji တစ်ခုလုံးကို သန့်ရှင်းစွာဖျက်နိုင်ပြီး ဖိထားပါက ဆက်တိုက်ဖျက်ပေးပါသည်။</string>
+
+    <string name="guide_section_settings">Keyboard Settings များ</string>
+    <string name="guide_app_lang_title">Settings ဘာသာစကား (English / မြန်မာ)</string>
+    <string name="guide_app_lang_desc">App မီနူးနှင့် Settings များကို English နှင့် မြန်မာဘာသာကြား ချက်ချင်းပြောင်းလဲနိုင်ပါသည်။</string>
+    <string name="guide_themes_title">Keyboard Theme နှင့် Auto Dark Mode</string>
+    <string name="guide_themes_desc">ဖုန်း၏ Light / Dark mode အတိုင်း အလိုအလျောက်ပြောင်းမည့် Auto (System) သို့မဟုတ် Jade Light၊ Lacquer Dark၊ Golden Amber နှင့် Pure Minimal Theme များကို ရွေးချယ်နိုင်ပါသည်။</string>
+    <string name="guide_number_hints_title">ဂဏန်းတန်းနှင့် Key Hints</string>
+    <string name="guide_number_hints_desc">Keyboard အပေါ်ဆုံးတွင် ၁–၀ / 1–0 ဂဏန်းတန်း သီးသန့်ပြသနိုင်ပြီး ခလုတ်ထောင့်ရှိ Long-Press စာလုံးအရိပ်အမြွက်များကို အဖွင့်/အပိတ် လုပ်နိုင်ပါသည်။</string>
+    <string name="guide_haptics_title">Haptic တုန်ခါမှုနှင့် အားအနည်းအများ</string>
+    <string name="guide_haptics_desc">ခလုတ်နှိပ်တုန်ခါမှုကို အဖွင့်/အပိတ် လုပ်နိုင်ပြီး ညင်သာ (Subtle)၊ အလယ်အလတ် (Balanced) နှင့် ပြတ်သား (Crisp) အဆင့် ၃ မျိုး ရွေးချယ်နိုင်ပါသည်။</string>
+    <string name="guide_height_default_title">ခလုတ်အမြင့်နှင့် မူလဘာသာစကား</string>
+    <string name="guide_height_default_desc">ခလုတ်အမြင့်ကို အသေး (Compact)၊ ပုံမှန် (Standard)၊ အမြင့် (Tall) ရွေးချယ်နိုင်ပြီး Keyboard ဖွင့်တိုင်း မြန်မာ သို့မဟုတ် English ဖြင့် စတင်ရန် သတ်မှတ်နိုင်ပါသည်။</string>
+    <string name="guide_split_layout_title">Tablet နှင့် Foldable အတွက် Split Layout</string>
+    <string name="guide_split_layout_desc">မျက်နှာပြင်ကျယ်သော စက်များတွင် လက်မဖြင့်ရိုက်ရလွယ်ကူစေရန် ဘယ်/ညာ ခွဲပြသပေးပါသည်။ Settings သို့မဟုတ် Keyboard အပေါ်ဘားမှ အမြန်အဖွင့်/အပိတ် လုပ်နိုင်ပါသည်။</string>
+
+    <string name="guide_section_setup_privacy">Studio၊ Setup နှင့် Privacy</string>
+    <string name="guide_setup_studio_title">Typing Studio နှင့် တပ်ဆင်ခြင်း</string>
+    <string name="guide_setup_studio_desc">Setup tab မှတစ်ဆင့် Kboard ကို Android Settings တွင် ဖွင့်၍ ရွေးချယ်နိုင်ပါသည်။ Typing Studio တွင် Built-in Pad သို့မဟုတ် System IME ဖြင့် စမ်းသပ်ရိုက်ကြည့်ခြင်း၊ စာလုံးရေကြည့်ခြင်းနှင့် Copy ကူးခြင်းများ ပြုလုပ်နိုင်ပါသည်။</string>
+    <string name="guide_privacy_offline_title">100% Offline၊ အခမဲ့ နှင့် လုံခြုံမှု</string>
+    <string name="guide_privacy_offline_desc">Kboard သည် အင်တာနက်၊ Storage သို့မဟုတ် ကိုယ်ရေးအချက်အလက် Permission များ မတောင်းခံပါ။ ကြော်ငြာနှင့် Tracker များ လုံးဝမပါဝင်ဘဲ သင့်ဖုန်းအတွင်း၌သာ အလုပ်လုပ်ပါသည်။</string>
+</resources>

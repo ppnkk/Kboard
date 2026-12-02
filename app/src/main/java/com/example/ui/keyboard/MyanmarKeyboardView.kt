@@ -1,0 +1,1469 @@
+package com.example.ui.keyboard
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ViewColumn
+import androidx.compose.material.icons.filled.ViewStream
+import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.example.R
+import com.example.data.KeyboardSettings
+import com.example.keyboard.EmojiCatalog
+import com.example.keyboard.HapticFeedbackService
+import com.example.keyboard.KeyActionType
+import com.example.keyboard.KeyHapticStyle
+import com.example.keyboard.KeySpec
+import com.example.keyboard.KeyboardMode
+import com.example.keyboard.MyanmarLayouts
+import com.example.ui.theme.KeyboardPalette
+import com.example.ui.theme.MyanmarFontFamily
+import com.example.ui.theme.PlusJakartaFontFamily
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+enum class KeyboardEnterAction {
+    RETURN,
+    DONE,
+    SEARCH,
+    SEND,
+    GO
+}
+
+@Immutable
+private data class KeyboardMetrics(
+    val isNarrowPhone: Boolean,
+    val isWideDevice: Boolean,
+    val useSplitLayout: Boolean,
+    val effectiveBoardWidth: Dp,
+    val horizontalOuterPadding: Dp,
+    val keyHorizontalGap: Dp,
+    val rowVerticalGap: Dp,
+    val splitCenterGap: Dp,
+    val maxBoardWidth: Dp,
+    val keyCornerRadius: Dp,
+    val showHints: Boolean
+)
+
+@Immutable
+private data class ActiveKeyPreview(
+    val seq: Long,
+    val token: String,
+    val label: String,
+    val centerX: Float,
+    val keyTopY: Float,
+    val isMyanmar: Boolean
+)
+
+/**
+ * Lightweight mutable bounds cache updated during layout without causing recompositions.
+ */
+private class LayoutBoundsHolder {
+    var positionInRoot: Offset = Offset.Zero
+    var widthPx: Int = 0
+    var heightPx: Int = 0
+}
+
+@Composable
+fun MyanmarKeyboardView(
+    mode: KeyboardMode,
+    shiftLocked: Boolean,
+    settings: KeyboardSettings,
+    suggestions: List<String>,
+    recentEmojis: List<String> = EmojiCatalog.defaultRecents,
+    enterAction: KeyboardEnterAction = KeyboardEnterAction.RETURN,
+    applyNavigationBarPadding: Boolean = false,
+    isSystemDark: Boolean = isSystemInDarkTheme(),
+    isCompactHeight: Boolean = false,
+    onModeChange: (KeyboardMode, Boolean) -> Unit,
+    onCommitText: (String) -> Unit,
+    onEmojiPicked: (String) -> Unit = {},
+    onMoveCursor: (Int) -> Unit = {},
+    onBackspace: () -> Unit,
+    onEnter: () -> Unit,
+    onSuggestionClick: (String) -> Unit,
+    onOpenSettings: (() -> Unit)? = null,
+    onToggleSplitWide: ((Boolean) -> Unit)? = null,
+    onLanguageSwitchLongPress: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val palette = settings.theme.resolvePalette(isSystemDark)
+    val context = LocalContext.current
+    val view = LocalView.current
+    val hapticService = remember(context) { HapticFeedbackService.getInstance(context) }
+
+    // Single lightweight in-window key preview (zero WindowManager Popup windows!)
+    var activePreview by remember { mutableStateOf<ActiveKeyPreview?>(null) }
+    var previewSeq by remember { mutableLongStateOf(0L) }
+    var showEmojiPicker by remember { mutableStateOf(false) }
+    val rootBounds = remember { LayoutBoundsHolder() }
+
+    // Always cancel any active motor pulse and preview when the keyboard leaves composition or changes mode
+    DisposableEffect(hapticService) {
+        onDispose {
+            activePreview = null
+            hapticService.cancel()
+        }
+    }
+
+    LaunchedEffect(mode) {
+        activePreview = null
+        showEmojiPicker = false
+    }
+
+    // Safety net: never allow a floating key preview to remain stuck indefinitely
+    LaunchedEffect(activePreview?.seq) {
+        val current = activePreview ?: return@LaunchedEffect
+        delay(1200L)
+        if (activePreview?.seq == current.seq) {
+            activePreview = null
+        }
+    }
+
+    val currentSettings by rememberUpdatedState(settings)
+    val currentView by rememberUpdatedState(view)
+
+    val triggerHaptic = remember(hapticService) {
+        { style: KeyHapticStyle ->
+            hapticService.trigger(
+                style = style,
+                enabled = currentSettings.hapticFeedback,
+                strength = currentSettings.hapticStrength,
+                fallbackView = currentView
+            )
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(palette.boardBackground)
+            .then(if (applyNavigationBarPadding) Modifier.navigationBarsPadding() else Modifier)
+            .padding(bottom = if (isCompactHeight) 3.dp else 6.dp)
+            .onGloballyPositioned { coords ->
+                rootBounds.positionInRoot = coords.positionInRoot()
+                rootBounds.widthPx = coords.size.width
+                rootBounds.heightPx = coords.size.height
+            }
+            .testTag("myanmar_keyboard_root")
+    ) {
+        val metrics = remember(maxWidth, isCompactHeight, settings.splitOnWideScreens, settings.showHintLabels) {
+            val isNarrow = maxWidth < 350.dp
+            val isWide = maxWidth >= 600.dp
+            val useSplit = isWide && settings.splitOnWideScreens
+            val maxBoard = if (useSplit) 1040.dp else 780.dp
+            val effectiveBoard = if (maxWidth < maxBoard) maxWidth else maxBoard
+            KeyboardMetrics(
+                isNarrowPhone = isNarrow,
+                isWideDevice = isWide,
+                useSplitLayout = useSplit,
+                effectiveBoardWidth = effectiveBoard,
+                horizontalOuterPadding = when {
+                    useSplit -> 14.dp
+                    isWide -> 16.dp
+                    isNarrow -> 4.dp
+                    else -> 5.dp
+                },
+                keyHorizontalGap = when {
+                    isWide -> 7.dp
+                    isNarrow -> 3.5.dp
+                    else -> 4.5.dp
+                },
+                rowVerticalGap = if (isCompactHeight) 5.5.dp else 8.5.dp,
+                splitCenterGap = (maxWidth * 0.14f).coerceIn(56.dp, 136.dp),
+                maxBoardWidth = maxBoard,
+                keyCornerRadius = if (isWide) 6.dp else 5.dp,
+                showHints = settings.showHintLabels && maxWidth >= 300.dp
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = metrics.maxBoardWidth)
+                .align(Alignment.Center)
+        ) {
+            if (showEmojiPicker) {
+                val baseRow = resolveRowHeight(
+                    isNumberStripRow = false,
+                    isCompactHeight = isCompactHeight,
+                    isWideDevice = metrics.isWideDevice,
+                    baseRowHeight = settings.keyHeight.rowHeight
+                )
+                val numRowExtra = if (settings.showNumberRow && !mode.isSymbols) {
+                    resolveRowHeight(
+                        isNumberStripRow = true,
+                        isCompactHeight = isCompactHeight,
+                        isWideDevice = metrics.isWideDevice,
+                        baseRowHeight = settings.keyHeight.rowHeight
+                    ) + metrics.rowVerticalGap
+                } else {
+                    0.dp
+                }
+                val showTopStrip = settings.showSuggestions ||
+                    onOpenSettings != null ||
+                    (metrics.isWideDevice && onToggleSplitWide != null)
+                val topStripHeight = if (showTopStrip) {
+                    if (isCompactHeight) 36.dp else 44.dp
+                } else {
+                    if (isCompactHeight) 3.dp else 6.dp
+                }
+                val matchedPanelHeight = (topStripHeight + (baseRow * 4) + (metrics.rowVerticalGap * 3) + numRowExtra + 8.dp)
+                    .coerceIn(190.dp, 360.dp)
+
+                EmojiPickerPanel(
+                    recentEmojis = recentEmojis,
+                    isMyanmarMode = mode.isMyanmar,
+                    totalHeight = matchedPanelHeight,
+                    isWideDevice = metrics.isWideDevice,
+                    isCompactHeight = isCompactHeight,
+                    palette = palette,
+                    triggerHaptic = triggerHaptic,
+                    onSelectEmoji = { emoji ->
+                        onCommitText(emoji)
+                        onEmojiPicked(emoji)
+                    },
+                    onSpaceTap = { onCommitText(" ") },
+                    onMoveCursor = onMoveCursor,
+                    onBackspace = onBackspace,
+                    onCloseEmoji = { showEmojiPicker = false }
+                )
+            } else {
+                val showTopStrip = settings.showSuggestions ||
+                    onOpenSettings != null ||
+                    (metrics.isWideDevice && onToggleSplitWide != null)
+                if (showTopStrip) {
+                    TopKeyboardStrip(
+                        suggestions = if (settings.showSuggestions) suggestions else emptyList(),
+                        isMyanmar = mode.isMyanmar,
+                        isWideDevice = metrics.isWideDevice,
+                        isSplitEnabled = settings.splitOnWideScreens,
+                        isCompactHeight = isCompactHeight,
+                        palette = palette,
+                        onSuggestionClick = { word ->
+                            triggerHaptic(KeyHapticStyle.KEY_TAP)
+                            onSuggestionClick(word)
+                        },
+                        onOpenSettings = onOpenSettings?.let { open ->
+                            {
+                                triggerHaptic(KeyHapticStyle.MODIFIER_TAP)
+                                open()
+                            }
+                        },
+                        onToggleSplit = onToggleSplitWide?.let { toggle ->
+                            {
+                                triggerHaptic(KeyHapticStyle.MODIFIER_TAP)
+                                toggle(!settings.splitOnWideScreens)
+                            }
+                        }
+                    )
+                } else {
+                    Spacer(modifier = Modifier.height(if (isCompactHeight) 3.dp else 6.dp))
+                }
+
+                // Isolated from suggestions so typing does NOT recompose the 44 keycaps!
+                KeyRowsGrid(
+                    mode = mode,
+                    shiftLocked = shiftLocked,
+                    showNumberRow = settings.showNumberRow,
+                    baseRowHeight = settings.keyHeight.rowHeight,
+                    enterAction = enterAction,
+                    palette = palette,
+                    metrics = metrics,
+                    isCompactHeight = isCompactHeight,
+                    rootBounds = rootBounds,
+                    triggerHaptic = triggerHaptic,
+                    onModeChange = onModeChange,
+                    onOpenEmoji = {
+                        activePreview = null
+                        showEmojiPicker = true
+                    },
+                    onMoveCursor = onMoveCursor,
+                    onCommitText = onCommitText,
+                    onBackspace = onBackspace,
+                    onEnter = onEnter,
+                    onLanguageSwitchLongPress = onLanguageSwitchLongPress,
+                    onShowPreview = { token, label, centerX, keyTopY ->
+                        previewSeq += 1L
+                        activePreview = ActiveKeyPreview(
+                            seq = previewSeq,
+                            token = token,
+                            label = label,
+                            centerX = centerX,
+                            keyTopY = keyTopY,
+                            isMyanmar = mode.isMyanmar
+                        )
+                    },
+                    onClearPreview = { token ->
+                        if (activePreview?.token == token) {
+                            activePreview = null
+                        }
+                    }
+                )
+            }
+        }
+
+        // Single in-window floating key preview overlay (zero WindowManager IPC, instant 120Hz)
+        if (!showEmojiPicker) {
+            activePreview?.let { preview ->
+                ActiveKeyPreviewOverlay(
+                    preview = preview,
+                    boardWidthPx = rootBounds.widthPx,
+                    palette = palette
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveKeyPreviewOverlay(
+    preview: ActiveKeyPreview,
+    boardWidthPx: Int,
+    palette: KeyboardPalette
+) {
+    val density = LocalDensity.current
+    val isMultiChar = preview.label.length > 2
+    val previewWidth = if (isMultiChar) 78.dp else 56.dp
+    val previewHeight = 62.dp
+    val previewWidthPx = with(density) { previewWidth.roundToPx() }
+    val previewHeightPx = with(density) { previewHeight.roundToPx() }
+    val verticalGapPx = with(density) { 8.dp.roundToPx() }
+    val edgeMarginPx = with(density) { 4.dp.roundToPx() }
+
+    val maxLeftPx = (boardWidthPx - previewWidthPx - edgeMarginPx).coerceAtLeast(edgeMarginPx)
+    val offsetX = (preview.centerX - previewWidthPx / 2f)
+        .roundToInt()
+        .coerceIn(edgeMarginPx, maxLeftPx)
+    val offsetY = (preview.keyTopY - previewHeightPx - verticalGapPx)
+        .roundToInt()
+        .coerceAtLeast(2)
+
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = palette.popupBackground,
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .zIndex(10f)
+            .offset { IntOffset(offsetX, offsetY) }
+            .size(width = previewWidth, height = previewHeight)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = preview.label,
+                color = palette.popupText,
+                style = TextStyle(
+                    fontFamily = if (preview.isMyanmar) MyanmarFontFamily else PlusJakartaFontFamily,
+                    fontSize = if (isMultiChar) 22.sp else 32.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
+                softWrap = false,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun KeyRowsGrid(
+    mode: KeyboardMode,
+    shiftLocked: Boolean,
+    showNumberRow: Boolean,
+    baseRowHeight: Dp,
+    enterAction: KeyboardEnterAction,
+    palette: KeyboardPalette,
+    metrics: KeyboardMetrics,
+    isCompactHeight: Boolean,
+    rootBounds: LayoutBoundsHolder,
+    triggerHaptic: (KeyHapticStyle) -> Unit,
+    onModeChange: (KeyboardMode, Boolean) -> Unit,
+    onOpenEmoji: () -> Unit,
+    onMoveCursor: (Int) -> Unit,
+    onCommitText: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onEnter: () -> Unit,
+    onLanguageSwitchLongPress: (() -> Unit)?,
+    onShowPreview: (token: String, label: String, centerX: Float, keyTopY: Float) -> Unit,
+    onClearPreview: (token: String) -> Unit
+) {
+    val rows = remember(mode, showNumberRow) {
+        MyanmarLayouts.rowsFor(mode, showNumberRow)
+    }
+    var lastShiftTapMs by remember { mutableLongStateOf(0L) }
+
+    // ONE shared TextMeasurer for the entire keyboard (instead of 44 nested SubcomposeLayouts!)
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+
+    val fittedStyles = remember(
+        rows,
+        mode,
+        showNumberRow,
+        baseRowHeight,
+        metrics,
+        isCompactHeight,
+        density.density,
+        density.fontScale
+    ) {
+        computeRowFittedStyles(
+            rows = rows,
+            mode = mode,
+            showNumberRow = showNumberRow,
+            baseRowHeight = baseRowHeight,
+            metrics = metrics,
+            isCompactHeight = isCompactHeight,
+            textMeasurer = textMeasurer,
+            density = density
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = metrics.horizontalOuterPadding, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(metrics.rowVerticalGap)
+    ) {
+        rows.forEachIndexed { rowIndex, rowKeys ->
+            val isNumberStripRow = showNumberRow && !mode.isSymbols && rowIndex == 0
+            val isDenseRow = rowKeys.size >= 11
+            val rowHeight = resolveRowHeight(
+                isNumberStripRow = isNumberStripRow,
+                isCompactHeight = isCompactHeight,
+                isWideDevice = metrics.isWideDevice,
+                baseRowHeight = baseRowHeight
+            )
+            val horizontalInset = resolveRowHorizontalInset(
+                metrics = metrics,
+                mode = mode,
+                showNumberRow = showNumberRow,
+                rowIndex = rowIndex
+            )
+
+            val rowEntries = remember(rowKeys, metrics.useSplitLayout) {
+                if (metrics.useSplitLayout) buildSplitRowEntries(rowKeys)
+                else rowKeys.map { RowItem.Key(it) }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(rowHeight)
+                    .padding(horizontal = horizontalInset),
+                horizontalArrangement = Arrangement.spacedBy(metrics.keyHorizontalGap),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                rowEntries.forEachIndexed { itemIndex, item ->
+                    when (item) {
+                        RowItem.CenterGap -> {
+                            Spacer(modifier = Modifier.width(metrics.splitCenterGap))
+                        }
+
+                        is RowItem.Key -> {
+                            val keySpec = item.spec
+                            val keyToken = "${mode.name}_${rowIndex}_${itemIndex}_${keySpec.label}"
+                            val tapStyle = if (keySpec.actionType == KeyActionType.CHARACTER) {
+                                KeyHapticStyle.KEY_TAP
+                            } else {
+                                KeyHapticStyle.MODIFIER_TAP
+                            }
+                            val fittedTextStyle = fittedStyles[rowIndex]?.get(keySpec.label)
+
+                            KeyCap(
+                                keyToken = keyToken,
+                                keySpec = keySpec,
+                                mode = mode,
+                                shiftLocked = shiftLocked,
+                                showHint = metrics.showHints,
+                                enterAction = enterAction,
+                                palette = palette,
+                                isCompactRow = isNumberStripRow,
+                                isDenseRow = isDenseRow,
+                                isNarrowPhone = metrics.isNarrowPhone,
+                                isWideDevice = metrics.isWideDevice,
+                                cornerRadius = if (isNumberStripRow) 4.dp else metrics.keyCornerRadius,
+                                fittedCharStyle = fittedTextStyle,
+                                rootBounds = rootBounds,
+                                onShowPreview = onShowPreview,
+                                onClearPreview = onClearPreview,
+                                onPressHaptic = { triggerHaptic(tapStyle) },
+                                onLongPressHaptic = { triggerHaptic(KeyHapticStyle.LONG_PRESS) },
+                                onDeleteRepeatHaptic = { triggerHaptic(KeyHapticStyle.DELETE_REPEAT) },
+                                onSpaceMoveCursor = { delta ->
+                                    triggerHaptic(KeyHapticStyle.DELETE_REPEAT)
+                                    onMoveCursor(delta)
+                                },
+                                onKeyTap = {
+                                    handleKeyTap(
+                                        keySpec = keySpec,
+                                        mode = mode,
+                                        shiftLocked = shiftLocked,
+                                        lastShiftTapMs = lastShiftTapMs,
+                                        onUpdateShiftTapMs = { lastShiftTapMs = it },
+                                        onModeChange = onModeChange,
+                                        onOpenEmoji = onOpenEmoji,
+                                        onCommitText = onCommitText,
+                                        onBackspace = onBackspace,
+                                        onEnter = onEnter
+                                    )
+                                },
+                                onKeyLongPress = {
+                                    when (keySpec.actionType) {
+                                        KeyActionType.CHARACTER -> {
+                                            val alt = keySpec.longPressOutput ?: keySpec.output
+                                            onCommitText(alt)
+                                            if (mode.isShifted && !shiftLocked) {
+                                                val unshifted = if (mode == KeyboardMode.MYANMAR_SHIFT) {
+                                                    KeyboardMode.MYANMAR_BASE
+                                                } else {
+                                                    KeyboardMode.ENGLISH_LOWER
+                                                }
+                                                onModeChange(unshifted, false)
+                                            }
+                                        }
+
+                                        KeyActionType.SWITCH_LANGUAGE -> {
+                                            onLanguageSwitchLongPress?.invoke()
+                                        }
+
+                                        else -> Unit
+                                    }
+                                },
+                                onBackspaceRepeat = onBackspace,
+                                modifier = Modifier
+                                    .weight(keySpec.weight)
+                                    .fillMaxHeight()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun resolveRowHeight(
+    isNumberStripRow: Boolean,
+    isCompactHeight: Boolean,
+    isWideDevice: Boolean,
+    baseRowHeight: Dp
+): Dp = when {
+    isNumberStripRow -> if (isCompactHeight) 34.dp else 42.dp
+    isCompactHeight -> (baseRowHeight - 12.dp).coerceAtLeast(36.dp)
+    isWideDevice -> (baseRowHeight + 4.dp).coerceAtMost(60.dp)
+    else -> baseRowHeight
+}
+
+private fun resolveRowHorizontalInset(
+    metrics: KeyboardMetrics,
+    mode: KeyboardMode,
+    showNumberRow: Boolean,
+    rowIndex: Int
+): Dp = if (!metrics.useSplitLayout &&
+    !mode.isMyanmar &&
+    !mode.isSymbols &&
+    ((showNumberRow && rowIndex == 2) || (!showNumberRow && rowIndex == 1))
+) {
+    if (metrics.isWideDevice) 24.dp else 14.dp
+} else {
+    0.dp
+}
+
+/**
+ * Pre-computes boundary-safe TextStyles for every character key once per layout/screen change
+ * using a single shared TextMeasurer — zero SubcomposeLayouts, zero per-tap measurement overhead,
+ * and guaranteed margin inside every keycap boundary across all screen sizes and font scales.
+ */
+private fun computeRowFittedStyles(
+    rows: List<List<KeySpec>>,
+    mode: KeyboardMode,
+    showNumberRow: Boolean,
+    baseRowHeight: Dp,
+    metrics: KeyboardMetrics,
+    isCompactHeight: Boolean,
+    textMeasurer: TextMeasurer,
+    density: androidx.compose.ui.unit.Density
+): Map<Int, Map<String, TextStyle>> {
+    val fontFamily: FontFamily = if (mode.isMyanmar) MyanmarFontFamily else PlusJakartaFontFamily
+    val lineHeightMultiplier = if (mode.isMyanmar) 1.18f else 1.10f
+    val platformStyle = PlatformTextStyle(includeFontPadding = false)
+    val lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.None
+    )
+
+    val horizontalKeyPad = when {
+        metrics.isWideDevice -> 3.dp
+        metrics.isNarrowPhone -> 1.dp
+        else -> 1.5.dp
+    }
+
+    val result = HashMap<Int, Map<String, TextStyle>>(rows.size)
+
+    rows.forEachIndexed { rowIndex, rowKeys ->
+        val isNumberStripRow = showNumberRow && !mode.isSymbols && rowIndex == 0
+        val isDenseRow = rowKeys.size >= 11
+        val rowHeight = resolveRowHeight(
+            isNumberStripRow = isNumberStripRow,
+            isCompactHeight = isCompactHeight,
+            isWideDevice = metrics.isWideDevice,
+            baseRowHeight = baseRowHeight
+        )
+        val rowHorizontalInset = resolveRowHorizontalInset(
+            metrics = metrics,
+            mode = mode,
+            showNumberRow = showNumberRow,
+            rowIndex = rowIndex
+        )
+
+        val entries = if (metrics.useSplitLayout) buildSplitRowEntries(rowKeys) else rowKeys.map { RowItem.Key(it) }
+        val totalWeight = entries.sumOf { item ->
+            if (item is RowItem.Key) item.spec.weight.toDouble() else 0.0
+        }.toFloat().coerceAtLeast(1f)
+        val gapCount = (entries.size - 1).coerceAtLeast(0)
+        val splitGapUsed = if (metrics.useSplitLayout) metrics.splitCenterGap else 0.dp
+
+        val usableRowWidthDp = (
+            metrics.effectiveBoardWidth -
+                (metrics.horizontalOuterPadding * 2) -
+                (rowHorizontalInset * 2) -
+                (metrics.keyHorizontalGap * gapCount) -
+                splitGapUsed
+            ).coerceAtLeast(120.dp)
+
+        val targetSp = when {
+            isNumberStripRow && mode.isMyanmar -> when {
+                metrics.isWideDevice -> 24f
+                metrics.isNarrowPhone -> 20.5f
+                else -> 22.5f
+            }
+            isNumberStripRow -> when {
+                metrics.isWideDevice -> 23f
+                metrics.isNarrowPhone -> 19.5f
+                else -> 21.5f
+            }
+            mode.isMyanmar && metrics.isWideDevice -> if (isDenseRow) 27f else 28.5f
+            mode.isMyanmar && metrics.isNarrowPhone -> if (isDenseRow) 22f else 23.5f
+            mode.isMyanmar && isDenseRow -> 24.5f
+            mode.isMyanmar -> 26f
+            metrics.isWideDevice -> 26f
+            metrics.isNarrowPhone -> 22f
+            else -> 24.5f
+        }
+
+        val rowMap = HashMap<String, TextStyle>(rowKeys.size)
+        for (spec in rowKeys) {
+            if (spec.actionType != KeyActionType.CHARACTER) continue
+            if (rowMap.containsKey(spec.label)) continue
+
+            val keyWidthDp = usableRowWidthDp * (spec.weight / totalWeight)
+            val hasTopHint = metrics.showHints && !isNumberStripRow && spec.longPressLabel != null
+            val topInsetDp = when {
+                isNumberStripRow -> 2.dp
+                hasTopHint -> if (metrics.isWideDevice) 6.dp else 5.dp
+                else -> 2.dp
+            }
+            val bottomInsetDp = 2.dp
+
+            val safeWidthPx = with(density) {
+                (keyWidthDp - horizontalKeyPad * 2).coerceAtLeast(10.dp).roundToPx()
+            }
+            val safeHeightPx = with(density) {
+                (rowHeight - topInsetDp - bottomInsetDp).coerceAtLeast(12.dp).roundToPx()
+            }
+
+            fun styleFor(spValue: Float): TextStyle = TextStyle(
+                fontFamily = fontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = spValue.sp,
+                lineHeight = (spValue * lineHeightMultiplier).sp,
+                platformStyle = platformStyle,
+                lineHeightStyle = lineHeightStyle
+            )
+
+            var candidateSp = targetSp
+            val minSp = 10f
+            var style = styleFor(candidateSp)
+            var layout = textMeasurer.measure(
+                text = spec.label,
+                style = style,
+                softWrap = false,
+                maxLines = 1
+            )
+
+            if (layout.size.width > safeWidthPx || layout.size.height > safeHeightPx) {
+                val widthRatio = safeWidthPx.toFloat() / layout.size.width.coerceAtLeast(1).toFloat()
+                val heightRatio = safeHeightPx.toFloat() / layout.size.height.coerceAtLeast(1).toFloat()
+                val scale = minOf(widthRatio, heightRatio) * 0.96f
+                candidateSp = (candidateSp * scale).coerceIn(minSp, candidateSp)
+                style = styleFor(candidateSp)
+                layout = textMeasurer.measure(
+                    text = spec.label,
+                    style = style,
+                    softWrap = false,
+                    maxLines = 1
+                )
+
+                var guard = 0
+                while (
+                    (layout.size.width > safeWidthPx || layout.size.height > safeHeightPx) &&
+                    candidateSp > minSp &&
+                    guard < 5
+                ) {
+                    candidateSp = (candidateSp - 0.75f).coerceAtLeast(minSp)
+                    style = styleFor(candidateSp)
+                    layout = textMeasurer.measure(
+                        text = spec.label,
+                        style = style,
+                        softWrap = false,
+                        maxLines = 1
+                    )
+                    guard++
+                }
+            }
+            rowMap[spec.label] = style
+        }
+        result[rowIndex] = rowMap
+    }
+
+    return result
+}
+
+private sealed interface RowItem {
+    data class Key(val spec: KeySpec) : RowItem
+    data object CenterGap : RowItem
+}
+
+/**
+ * Splits a keyboard row cleanly into ergonomic left and right halves for tablets & unfolded foldables.
+ * If the row contains a wide Spacebar, it splits into balanced Left and Right thumb spacebars.
+ */
+private fun buildSplitRowEntries(rowKeys: List<KeySpec>): List<RowItem> {
+    val spaceIndex = rowKeys.indexOfFirst { it.actionType == KeyActionType.SPACE }
+    if (spaceIndex >= 0) {
+        val spaceKey = rowKeys[spaceIndex]
+        val halfWeight = (spaceKey.weight / 2f).coerceAtLeast(1.8f)
+        val leftSpace = spaceKey.copy(weight = halfWeight)
+        val rightSpace = spaceKey.copy(weight = halfWeight)
+        return buildList {
+            for (i in 0 until spaceIndex) add(RowItem.Key(rowKeys[i]))
+            add(RowItem.Key(leftSpace))
+            add(RowItem.CenterGap)
+            add(RowItem.Key(rightSpace))
+            for (i in (spaceIndex + 1) until rowKeys.size) add(RowItem.Key(rowKeys[i]))
+        }
+    }
+
+    val splitIndex = (rowKeys.size + 1) / 2
+    return buildList {
+        for (i in 0 until splitIndex) add(RowItem.Key(rowKeys[i]))
+        add(RowItem.CenterGap)
+        for (i in splitIndex until rowKeys.size) add(RowItem.Key(rowKeys[i]))
+    }
+}
+
+private fun handleKeyTap(
+    keySpec: KeySpec,
+    mode: KeyboardMode,
+    shiftLocked: Boolean,
+    lastShiftTapMs: Long,
+    onUpdateShiftTapMs: (Long) -> Unit,
+    onModeChange: (KeyboardMode, Boolean) -> Unit,
+    onOpenEmoji: () -> Unit,
+    onCommitText: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onEnter: () -> Unit
+) {
+    when (keySpec.actionType) {
+        KeyActionType.CHARACTER -> {
+            onCommitText(keySpec.output)
+            if (mode.isShifted && !shiftLocked) {
+                val baseMode = if (mode == KeyboardMode.MYANMAR_SHIFT) {
+                    KeyboardMode.MYANMAR_BASE
+                } else {
+                    KeyboardMode.ENGLISH_LOWER
+                }
+                onModeChange(baseMode, false)
+            }
+        }
+
+        KeyActionType.SPACE -> onCommitText(" ")
+        KeyActionType.BACKSPACE -> onBackspace()
+        KeyActionType.ENTER -> onEnter()
+        KeyActionType.EMOJI -> onOpenEmoji()
+
+        KeyActionType.SHIFT -> {
+            val now = System.currentTimeMillis()
+            when (mode) {
+                KeyboardMode.MYANMAR_BASE -> {
+                    onUpdateShiftTapMs(now)
+                    onModeChange(KeyboardMode.MYANMAR_SHIFT, false)
+                }
+
+                KeyboardMode.MYANMAR_SHIFT -> {
+                    if (!shiftLocked && (now - lastShiftTapMs) < 380L) {
+                        onModeChange(KeyboardMode.MYANMAR_SHIFT, true)
+                    } else {
+                        onModeChange(KeyboardMode.MYANMAR_BASE, false)
+                    }
+                }
+
+                KeyboardMode.ENGLISH_LOWER -> {
+                    onUpdateShiftTapMs(now)
+                    onModeChange(KeyboardMode.ENGLISH_UPPER, false)
+                }
+
+                KeyboardMode.ENGLISH_UPPER -> {
+                    if (!shiftLocked && (now - lastShiftTapMs) < 380L) {
+                        onModeChange(KeyboardMode.ENGLISH_UPPER, true)
+                    } else {
+                        onModeChange(KeyboardMode.ENGLISH_LOWER, false)
+                    }
+                }
+
+                KeyboardMode.SYMBOLS_MYANMAR -> onModeChange(KeyboardMode.SYMBOLS_LATIN, false)
+                KeyboardMode.SYMBOLS_LATIN -> onModeChange(KeyboardMode.SYMBOLS_MYANMAR, false)
+            }
+        }
+
+        KeyActionType.MODE_SYMBOLS -> {
+            val next = when (mode) {
+                KeyboardMode.MYANMAR_BASE, KeyboardMode.MYANMAR_SHIFT -> KeyboardMode.SYMBOLS_MYANMAR
+                KeyboardMode.ENGLISH_LOWER, KeyboardMode.ENGLISH_UPPER -> KeyboardMode.SYMBOLS_LATIN
+                KeyboardMode.SYMBOLS_MYANMAR -> KeyboardMode.MYANMAR_BASE
+                KeyboardMode.SYMBOLS_LATIN -> KeyboardMode.ENGLISH_LOWER
+            }
+            onModeChange(next, false)
+        }
+
+        KeyActionType.SWITCH_LANGUAGE -> {
+            val next = if (mode.isMyanmar) {
+                KeyboardMode.ENGLISH_LOWER
+            } else {
+                KeyboardMode.MYANMAR_BASE
+            }
+            onModeChange(next, false)
+        }
+    }
+}
+
+@Composable
+private fun TopKeyboardStrip(
+    suggestions: List<String>,
+    isMyanmar: Boolean,
+    isWideDevice: Boolean,
+    isSplitEnabled: Boolean,
+    isCompactHeight: Boolean,
+    palette: KeyboardPalette,
+    onSuggestionClick: (String) -> Unit,
+    onOpenSettings: (() -> Unit)?,
+    onToggleSplit: (() -> Unit)?
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(if (isCompactHeight) 36.dp else 44.dp)
+            .background(palette.suggestionBarBackground)
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .testTag("suggestion_strip"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            suggestions.forEachIndexed { idx, word ->
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = palette.suggestionChipBackground,
+                    border = BorderStroke(0.5.dp, palette.keyBorder.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onSuggestionClick(word) }
+                        .testTag("suggestion_chip_$idx")
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = word,
+                            color = palette.suggestionText,
+                            style = TextStyle(
+                                fontFamily = if (isMyanmar) MyanmarFontFamily else PlusJakartaFontFamily,
+                                fontSize = if (isCompactHeight) 15.sp else 17.sp,
+                                fontWeight = FontWeight.Medium,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        if (isWideDevice && onToggleSplit != null) {
+            IconButton(
+                onClick = onToggleSplit,
+                modifier = Modifier
+                    .size(36.dp)
+                    .testTag("toggle_split_keyboard_button")
+            ) {
+                Icon(
+                    imageVector = if (isSplitEnabled) Icons.Filled.ViewStream else Icons.Filled.ViewColumn,
+                    contentDescription = stringResource(R.string.cd_toggle_split),
+                    tint = palette.suggestionText,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        if (onOpenSettings != null) {
+            IconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .size(36.dp)
+                    .testTag("keyboard_open_settings_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.cd_key_settings),
+                    tint = palette.suggestionText,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyCap(
+    keyToken: String,
+    keySpec: KeySpec,
+    mode: KeyboardMode,
+    shiftLocked: Boolean,
+    showHint: Boolean,
+    enterAction: KeyboardEnterAction,
+    palette: KeyboardPalette,
+    isCompactRow: Boolean,
+    isDenseRow: Boolean,
+    isNarrowPhone: Boolean,
+    isWideDevice: Boolean,
+    cornerRadius: Dp,
+    fittedCharStyle: TextStyle?,
+    rootBounds: LayoutBoundsHolder,
+    onShowPreview: (token: String, label: String, centerX: Float, keyTopY: Float) -> Unit,
+    onClearPreview: (token: String) -> Unit,
+    onPressHaptic: () -> Unit,
+    onLongPressHaptic: () -> Unit,
+    onDeleteRepeatHaptic: () -> Unit,
+    onSpaceMoveCursor: (Int) -> Unit,
+    onKeyTap: () -> Unit,
+    onKeyLongPress: () -> Unit,
+    onBackspaceRepeat: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scope = rememberCoroutineScope()
+    var isPressed by remember { mutableStateOf(false) }
+    var isSpaceCursorSwiping by remember { mutableStateOf(false) }
+    val keyBounds = remember { LayoutBoundsHolder() }
+
+    // Keep latest callbacks without restarting pointerInput or holding stale closures
+    val latestShowPreview by rememberUpdatedState(onShowPreview)
+    val latestClearPreview by rememberUpdatedState(onClearPreview)
+    val latestPressHaptic by rememberUpdatedState(onPressHaptic)
+    val latestLongPressHaptic by rememberUpdatedState(onLongPressHaptic)
+    val latestDeleteRepeatHaptic by rememberUpdatedState(onDeleteRepeatHaptic)
+    val latestSpaceMoveCursor by rememberUpdatedState(onSpaceMoveCursor)
+    val latestKeyTap by rememberUpdatedState(onKeyTap)
+    val latestKeyLongPress by rememberUpdatedState(onKeyLongPress)
+    val latestBackspaceRepeat by rememberUpdatedState(onBackspaceRepeat)
+
+    // Guarantee cleanup if this keycap leaves composition while pressed
+    DisposableEffect(keyToken) {
+        onDispose {
+            isPressed = false
+            isSpaceCursorSwiping = false
+            latestClearPreview(keyToken)
+        }
+    }
+
+    val isAction = keySpec.actionType == KeyActionType.ENTER
+    val isModifier = keySpec.actionType != KeyActionType.CHARACTER &&
+        keySpec.actionType != KeyActionType.SPACE &&
+        keySpec.actionType != KeyActionType.ENTER
+    val isShiftActive = keySpec.actionType == KeyActionType.SHIFT && mode.isShifted
+
+    val bgColor = when {
+        isAction -> if (isPressed) palette.actionKeyBackground.copy(alpha = 0.85f) else palette.actionKeyBackground
+        isShiftActive -> palette.modifierKeyActiveBackground
+        isPressed -> palette.keyPressedBackground
+        isModifier -> palette.modifierKeyBackground
+        else -> palette.keyBackground
+    }
+
+    val fgColor = when {
+        isAction -> palette.actionKeyText
+        isShiftActive -> palette.actionKeyText
+        isModifier -> palette.modifierKeyText
+        else -> palette.keyText
+    }
+
+    val a11yDescription = when (keySpec.actionType) {
+        KeyActionType.SHIFT -> stringResource(R.string.cd_key_shift)
+        KeyActionType.BACKSPACE -> stringResource(R.string.cd_key_backspace)
+        KeyActionType.ENTER -> stringResource(R.string.cd_key_enter)
+        KeyActionType.SPACE -> stringResource(R.string.cd_key_space)
+        KeyActionType.SWITCH_LANGUAGE -> stringResource(R.string.cd_key_language)
+        KeyActionType.MODE_SYMBOLS -> stringResource(R.string.cd_key_symbols)
+        KeyActionType.EMOJI -> stringResource(R.string.cd_key_emoji)
+        KeyActionType.CHARACTER -> keySpec.label
+    }
+
+    val tagName = when (keySpec.actionType) {
+        KeyActionType.SHIFT -> "key_shift"
+        KeyActionType.BACKSPACE -> "key_backspace"
+        KeyActionType.ENTER -> "key_enter"
+        KeyActionType.SPACE -> "key_space"
+        KeyActionType.SWITCH_LANGUAGE -> "key_language"
+        KeyActionType.MODE_SYMBOLS -> "key_symbols"
+        KeyActionType.EMOJI -> "key_emoji"
+        KeyActionType.CHARACTER -> "key_char_${keySpec.label}"
+    }
+
+    val cursorActivatePx = with(LocalDensity.current) { 18.dp.toPx() }
+    val cursorStepPx = with(LocalDensity.current) { 14.dp.toPx() }
+    val cancelSlopPx = with(LocalDensity.current) { 28.dp.toPx() }
+
+    fun showKeyPreview(glyph: String) {
+        if (keySpec.actionType != KeyActionType.CHARACTER) return
+        val localCenterX = (keyBounds.positionInRoot.x - rootBounds.positionInRoot.x) + keyBounds.widthPx / 2f
+        val localTopY = keyBounds.positionInRoot.y - rootBounds.positionInRoot.y
+        latestShowPreview(keyToken, glyph, localCenterX, localTopY)
+    }
+
+    Box(
+        modifier = modifier
+            .onGloballyPositioned { coords ->
+                keyBounds.positionInRoot = coords.positionInRoot()
+                keyBounds.widthPx = coords.size.width
+                keyBounds.heightPx = coords.size.height
+            }
+            .semantics {
+                contentDescription = a11yDescription
+                role = Role.Button
+            }
+            .testTag(tagName)
+            .shadow(
+                elevation = if (isPressed) 0.dp else 1.5.dp,
+                shape = RoundedCornerShape(cornerRadius),
+                ambientColor = Color.Black.copy(alpha = 0.16f),
+                spotColor = Color.Black.copy(alpha = 0.22f)
+            )
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(bgColor)
+            .border(
+                width = 0.75.dp,
+                color = if (isAction || isShiftActive) Color.Transparent else palette.keyBorder.copy(alpha = 0.75f),
+                shape = RoundedCornerShape(cornerRadius)
+            )
+            .pointerInput(keyToken, keySpec.actionType, keySpec.label, keySpec.longPressOutput) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    isPressed = true
+                    showKeyPreview(keySpec.label)
+                    latestPressHaptic()
+
+                    if (keySpec.actionType == KeyActionType.SPACE) {
+                        var cursorMode = false
+                        var anchorX = down.position.x
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                val dx = change.position.x - anchorX
+                                if (!cursorMode && abs(dx) >= cursorActivatePx) {
+                                    cursorMode = true
+                                    isSpaceCursorSwiping = true
+                                    anchorX = change.position.x
+                                    change.consume()
+                                } else if (cursorMode && abs(dx) >= cursorStepPx) {
+                                    val steps = (dx / cursorStepPx).toInt()
+                                    if (steps != 0) {
+                                        val dir = if (steps > 0) 1 else -1
+                                        repeat(abs(steps)) {
+                                            latestSpaceMoveCursor(dir)
+                                        }
+                                        anchorX += steps * cursorStepPx
+                                        change.consume()
+                                    }
+                                }
+                                if (!change.pressed) {
+                                    if (!cursorMode) {
+                                        latestKeyTap()
+                                    }
+                                    break
+                                }
+                            }
+                        } finally {
+                            isPressed = false
+                            isSpaceCursorSwiping = false
+                        }
+                        return@awaitEachGesture
+                    }
+
+                    var longPressTriggered = false
+                    val longPressJob = scope.launch {
+                        if (keySpec.actionType == KeyActionType.BACKSPACE) {
+                            delay(420L)
+                            longPressTriggered = true
+                            var repeatTicks = 0
+                            while (isActive && repeatTicks < MAX_BACKSPACE_REPEAT_TICKS) {
+                                latestDeleteRepeatHaptic()
+                                latestBackspaceRepeat()
+                                repeatTicks++
+                                delay(75L)
+                            }
+                        } else if (keySpec.longPressOutput != null ||
+                            keySpec.actionType == KeyActionType.SWITCH_LANGUAGE
+                        ) {
+                            delay(380L)
+                            if (isActive) {
+                                longPressTriggered = true
+                                val altGlyph = keySpec.longPressLabel ?: keySpec.label
+                                showKeyPreview(altGlyph)
+                                latestLongPressHaptic()
+                            }
+                        }
+                    }
+
+                    // Track THIS specific pointer ID cleanly so fast multi-touch typing never hangs
+                    var releasedCleanly = false
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null) {
+                                break
+                            }
+                            if (!change.pressed) {
+                                val withinSlop =
+                                    change.position.x >= -cancelSlopPx &&
+                                        change.position.x <= size.width + cancelSlopPx &&
+                                        change.position.y >= -cancelSlopPx &&
+                                        change.position.y <= size.height + cancelSlopPx
+                                releasedCleanly = withinSlop && !change.isConsumed
+                                break
+                            }
+                            if (change.isConsumed) {
+                                break
+                            }
+                        }
+                    } finally {
+                        longPressJob.cancel()
+                        isPressed = false
+                        latestClearPreview(keyToken)
+                    }
+
+                    if (releasedCleanly) {
+                        if (longPressTriggered) {
+                            if (keySpec.actionType != KeyActionType.BACKSPACE) {
+                                latestKeyLongPress()
+                            }
+                        } else {
+                            latestKeyTap()
+                        }
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        val hasTopHint = showHint && !isCompactRow && keySpec.longPressLabel != null &&
+            keySpec.actionType == KeyActionType.CHARACTER
+
+        // Subtle top-right secondary glyph hint
+        if (hasTopHint) {
+            val hintLabel = keySpec.longPressLabel.orEmpty()
+            val isLongHint = hintLabel.length > 2
+            val hintSize: TextUnit = when {
+                isLongHint -> if (isWideDevice) 7.5.sp else 6.sp
+                isWideDevice -> 10.sp
+                isNarrowPhone -> 7.5.sp
+                isDenseRow -> 8.5.sp
+                else -> 9.sp
+            }
+            Text(
+                text = hintLabel,
+                color = palette.keyHintText.copy(alpha = 0.76f),
+                style = TextStyle(
+                    fontFamily = if (mode.isMyanmar) MyanmarFontFamily else PlusJakartaFontFamily,
+                    fontSize = hintSize,
+                    lineHeight = (hintSize.value * 1.2f).sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 1.dp, end = if (isWideDevice) 3.dp else 1.5.dp)
+            )
+        }
+
+        when (keySpec.actionType) {
+            KeyActionType.BACKSPACE -> {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Backspace,
+                    contentDescription = null,
+                    tint = fgColor,
+                    modifier = Modifier.size(if (isWideDevice) 24.dp else 21.dp)
+                )
+            }
+
+            KeyActionType.SHIFT -> {
+                if (mode.isSymbols) {
+                    Text(
+                        text = keySpec.label,
+                        color = fgColor,
+                        style = TextStyle(
+                            fontFamily = if (mode == KeyboardMode.SYMBOLS_LATIN) MyanmarFontFamily else PlusJakartaFontFamily,
+                            fontSize = if (isWideDevice) 15.sp else 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        ),
+                        maxLines = 1
+                    )
+                } else {
+                    val shiftIconRes = when {
+                        shiftLocked -> R.drawable.ic_key_shift_locked
+                        mode.isShifted -> R.drawable.ic_key_shift_filled
+                        else -> R.drawable.ic_key_shift_outline
+                    }
+                    Icon(
+                        painter = painterResource(id = shiftIconRes),
+                        contentDescription = null,
+                        tint = fgColor,
+                        modifier = Modifier.size(if (isWideDevice) 24.dp else 22.dp)
+                    )
+                }
+            }
+
+            KeyActionType.ENTER -> {
+                val icon: ImageVector = when (enterAction) {
+                    KeyboardEnterAction.SEARCH -> Icons.Filled.Search
+                    KeyboardEnterAction.SEND -> Icons.AutoMirrored.Filled.Send
+                    KeyboardEnterAction.DONE -> Icons.Filled.Check
+                    KeyboardEnterAction.GO, KeyboardEnterAction.RETURN -> Icons.AutoMirrored.Filled.KeyboardReturn
+                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = fgColor,
+                    modifier = Modifier.size(if (isWideDevice) 24.dp else 22.dp)
+                )
+            }
+
+            KeyActionType.SWITCH_LANGUAGE -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Language,
+                        contentDescription = null,
+                        tint = fgColor,
+                        modifier = Modifier.size(if (isWideDevice) 16.dp else 14.dp)
+                    )
+                    if (!isNarrowPhone) {
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Text(
+                            text = keySpec.label,
+                            color = fgColor,
+                            style = TextStyle(
+                                fontFamily = if (keySpec.label == "မြန်") MyanmarFontFamily else PlusJakartaFontFamily,
+                                fontSize = if (isWideDevice) 13.5.sp else 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            KeyActionType.EMOJI -> {
+                Icon(
+                    imageVector = Icons.Outlined.EmojiEmotions,
+                    contentDescription = null,
+                    tint = fgColor,
+                    modifier = Modifier.size(if (isWideDevice) 22.dp else 20.dp)
+                )
+            }
+
+            KeyActionType.SPACE -> {
+                val spaceLabel = if (isSpaceCursorSwiping) {
+                    stringResource(R.string.space_cursor_hint)
+                } else {
+                    keySpec.label
+                }
+                Text(
+                    text = spaceLabel,
+                    color = palette.keyText.copy(alpha = 0.85f),
+                    style = TextStyle(
+                        fontFamily = if (mode.isMyanmar && !isSpaceCursorSwiping) MyanmarFontFamily else PlusJakartaFontFamily,
+                        fontSize = if (isWideDevice) 16.5.sp else 15.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    maxLines = 1
+                )
+            }
+
+            KeyActionType.MODE_SYMBOLS -> {
+                Text(
+                    text = keySpec.label,
+                    color = fgColor,
+                    style = TextStyle(
+                        fontFamily = if (mode.isMyanmar) MyanmarFontFamily else PlusJakartaFontFamily,
+                        fontSize = when {
+                            isWideDevice -> 16.sp
+                            isNarrowPhone -> 13.5.sp
+                            else -> 15.sp
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    maxLines = 1
+                )
+            }
+
+            KeyActionType.CHARACTER -> {
+                val topInset = when {
+                    isCompactRow -> 2.dp
+                    hasTopHint -> if (isWideDevice) 6.dp else 5.dp
+                    else -> 2.dp
+                }
+                val bottomInset = 2.dp
+                val horizontalInset = when {
+                    isWideDevice -> 3.dp
+                    isNarrowPhone -> 1.dp
+                    else -> 1.5.dp
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            start = horizontalInset,
+                            end = horizontalInset,
+                            top = topInset,
+                            bottom = bottomInset
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = keySpec.label,
+                        color = fgColor,
+                        style = fittedCharStyle ?: TextStyle(
+                            fontFamily = if (mode.isMyanmar) MyanmarFontFamily else PlusJakartaFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 23.sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        ),
+                        softWrap = false,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+private const val MAX_BACKSPACE_REPEAT_TICKS = 120

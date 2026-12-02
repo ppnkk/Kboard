@@ -1,0 +1,6 @@
+{
+  "name": "Kboard - မြန်မာကီးဘုတ်",
+  "description": "A lightweight, offline, ad-free Myanmar Unicode keyboard with visual typing, emoji picker, spacebar cursor control, and built-in typing studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
