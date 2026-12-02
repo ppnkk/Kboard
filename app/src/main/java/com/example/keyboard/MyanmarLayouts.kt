@@ -237,7 +237,7 @@ object MyanmarLayouts {
             mode.isSymbols -> listOf(
                 KeySpec(
                     label = if (mode == KeyboardMode.SYMBOLS_MYANMAR) "ကခ" else "ABC",
-                    weight = 1.30f,
+                    weight = 1.25f,
                     actionType = KeyActionType.MODE_SYMBOLS
                 ),
                 KeySpec(
@@ -245,50 +245,50 @@ object MyanmarLayouts {
                     weight = 1.05f,
                     actionType = KeyActionType.SWITCH_LANGUAGE
                 ),
-                KeySpec(
-                    label = "☺",
-                    weight = 0.95f,
-                    actionType = KeyActionType.EMOJI
-                ),
-                charKey(",", ",", alt = "၊", altOutput = "\u104A", weight = 0.80f),
+                charKey(",", ",", alt = "၊", altOutput = "\u104A", weight = 0.75f),
                 KeySpec(
                     label = if (mode == KeyboardMode.SYMBOLS_MYANMAR) "မြန်မာ" else "English",
                     output = " ",
-                    weight = 3.15f,
+                    weight = 3.50f,
                     actionType = KeyActionType.SPACE
                 ),
-                charKey(".", ".", alt = "။", altOutput = "\u104B", weight = 0.80f),
-                KeySpec(label = "↵", weight = 1.45f, actionType = KeyActionType.ENTER)
+                charKey(".", ".", alt = "။", altOutput = "\u104B", weight = 0.75f),
+                KeySpec(
+                    label = "☺",
+                    weight = 1.05f,
+                    actionType = KeyActionType.EMOJI
+                ),
+                KeySpec(label = "↵", weight = 1.25f, actionType = KeyActionType.ENTER)
             )
 
             mode.isMyanmar -> listOf(
-                KeySpec(label = "၁၂၃", weight = 1.30f, actionType = KeyActionType.MODE_SYMBOLS),
+                KeySpec(label = "၁၂၃", weight = 1.25f, actionType = KeyActionType.MODE_SYMBOLS),
                 KeySpec(label = "EN", weight = 1.05f, actionType = KeyActionType.SWITCH_LANGUAGE),
-                KeySpec(label = "☺", weight = 0.95f, actionType = KeyActionType.EMOJI),
-                charKey("၊", "\u104A", alt = ",", altOutput = ",", weight = 0.80f),
+                charKey("၊", "\u104A", alt = ",", altOutput = ",", weight = 0.75f),
                 KeySpec(
                     label = "မြန်မာ",
                     output = " ",
-                    weight = 3.15f,
+                    weight = 3.50f,
                     actionType = KeyActionType.SPACE
                 ),
-                charKey("။", "\u104B", alt = ".", altOutput = ".", weight = 0.80f),
-                KeySpec(label = "↵", weight = 1.45f, actionType = KeyActionType.ENTER)
+                charKey("။", "\u104B", alt = ".", altOutput = ".", weight = 0.75f),
+                KeySpec(label = "☺", weight = 1.05f, actionType = KeyActionType.EMOJI),
+                KeySpec(label = "↵", weight = 1.25f, actionType = KeyActionType.ENTER)
             )
 
             else -> listOf(
-                KeySpec(label = "123", weight = 1.30f, actionType = KeyActionType.MODE_SYMBOLS),
+                KeySpec(label = "123", weight = 1.25f, actionType = KeyActionType.MODE_SYMBOLS),
                 KeySpec(label = "မြန်", weight = 1.05f, actionType = KeyActionType.SWITCH_LANGUAGE),
-                KeySpec(label = "☺", weight = 0.95f, actionType = KeyActionType.EMOJI),
-                charKey(",", ",", alt = "၊", altOutput = "\u104A", weight = 0.80f),
+                charKey(",", ",", alt = "၊", altOutput = "\u104A", weight = 0.75f),
                 KeySpec(
                     label = "English",
                     output = " ",
-                    weight = 3.15f,
+                    weight = 3.50f,
                     actionType = KeyActionType.SPACE
                 ),
-                charKey(".", ".", alt = "။", altOutput = "\u104B", weight = 0.80f),
-                KeySpec(label = "↵", weight = 1.45f, actionType = KeyActionType.ENTER)
+                charKey(".", ".", alt = "။", altOutput = "\u104B", weight = 0.75f),
+                KeySpec(label = "☺", weight = 1.05f, actionType = KeyActionType.EMOJI),
+                KeySpec(label = "↵", weight = 1.25f, actionType = KeyActionType.ENTER)
             )
         }
 

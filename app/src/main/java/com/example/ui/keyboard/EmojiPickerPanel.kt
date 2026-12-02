@@ -188,8 +188,8 @@ internal fun EmojiPickerPanel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (isCompactHeight) 40.dp else 48.dp)
-                .padding(horizontal = 6.dp, vertical = 4.dp),
+                .height(if (isCompactHeight) 36.dp else 44.dp)
+                .padding(horizontal = 6.dp, vertical = 3.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

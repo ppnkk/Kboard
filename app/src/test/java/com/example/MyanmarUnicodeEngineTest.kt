@@ -202,6 +202,18 @@ class MyanmarUnicodeEngineTest {
             "English",
             englishBottom.first { it.actionType == com.example.keyboard.KeyActionType.SPACE }.label
         )
+
+        // Verify Spacebar is strictly centered on the bottom row for every keyboard mode
+        com.example.keyboard.KeyboardMode.entries.forEach { mode ->
+            val bottom = com.example.keyboard.MyanmarLayouts.rowsFor(mode, showNumberRow = false).last()
+            val spaceIdx = bottom.indexOfFirst { it.actionType == com.example.keyboard.KeyActionType.SPACE }
+            val leftKeys = bottom.subList(0, spaceIdx)
+            val rightKeys = bottom.subList(spaceIdx + 1, bottom.size)
+            assertEquals("Key count symmetry failed for $mode", leftKeys.size, rightKeys.size)
+            val leftWeight = leftKeys.sumOf { it.weight.toDouble() }
+            val rightWeight = rightKeys.sumOf { it.weight.toDouble() }
+            assertEquals("Weight symmetry failed for $mode", leftWeight, rightWeight, 0.001)
+        }
     }
 
     private fun typeAutoSequence(sequence: String): String {

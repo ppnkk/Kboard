@@ -65,9 +65,9 @@ enum class KeyHeightOption(
     val label: String,
     val rowHeight: Dp
 ) {
-    COMPACT("compact", "Compact", 46.dp),
-    STANDARD("standard", "Standard", 52.dp),
-    TALL("tall", "Tall", 58.dp);
+    COMPACT("compact", "Compact", 34.dp),
+    STANDARD("standard", "Standard", 38.dp),
+    TALL("tall", "Tall", 44.dp);
 
     companion object {
         fun fromId(id: String?): KeyHeightOption =

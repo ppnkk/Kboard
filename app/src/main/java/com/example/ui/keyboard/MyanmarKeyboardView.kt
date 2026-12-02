@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -78,7 +79,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -251,7 +251,7 @@ fun MyanmarKeyboardView(
                     isNarrow -> 3.5.dp
                     else -> 4.5.dp
                 },
-                rowVerticalGap = if (isCompactHeight) 5.5.dp else 8.5.dp,
+                rowVerticalGap = if (isCompactHeight) 5.dp else 7.dp,
                 splitCenterGap = (maxWidth * 0.14f).coerceIn(56.dp, 136.dp),
                 maxBoardWidth = maxBoard,
                 keyCornerRadius = if (isWide) 6.dp else 5.dp,
@@ -630,9 +630,9 @@ private fun resolveRowHeight(
     isWideDevice: Boolean,
     baseRowHeight: Dp
 ): Dp = when {
-    isNumberStripRow -> if (isCompactHeight) 34.dp else 42.dp
-    isCompactHeight -> (baseRowHeight - 12.dp).coerceAtLeast(36.dp)
-    isWideDevice -> (baseRowHeight + 4.dp).coerceAtMost(60.dp)
+    isNumberStripRow -> if (isCompactHeight) 28.dp else 32.dp
+    isCompactHeight -> (baseRowHeight - 6.dp).coerceAtLeast(30.dp)
+    isWideDevice -> (baseRowHeight + 8.dp).coerceAtMost(54.dp)
     else -> baseRowHeight
 }
 
@@ -667,12 +667,11 @@ private fun computeRowFittedStyles(
     density: androidx.compose.ui.unit.Density
 ): Map<Int, Map<String, TextStyle>> {
     val fontFamily: FontFamily = if (mode.isMyanmar) MyanmarFontFamily else PlusJakartaFontFamily
-    val lineHeightMultiplier = if (mode.isMyanmar) 1.18f else 1.10f
     val platformStyle = PlatformTextStyle(includeFontPadding = false)
-    val lineHeightStyle = LineHeightStyle(
-        alignment = LineHeightStyle.Alignment.Center,
-        trim = LineHeightStyle.Trim.None
-    )
+    // Actual visible glyph ink height ratio relative to fontSize (Noto Sans Myanmar's raw
+    // font-box ascent+descent is ~2.1x fontSize for 3-story stacks, which would otherwise
+    // crush single keycap glyphs down to ~11sp inside square 38dp keys).
+    val visibleInkHeightRatio = if (mode.isMyanmar) 1.32f else 1.15f
 
     val horizontalKeyPad = when {
         metrics.isWideDevice -> 3.dp
@@ -715,22 +714,22 @@ private fun computeRowFittedStyles(
 
         val targetSp = when {
             isNumberStripRow && mode.isMyanmar -> when {
-                metrics.isWideDevice -> 24f
-                metrics.isNarrowPhone -> 20.5f
-                else -> 22.5f
+                metrics.isWideDevice -> 18f
+                metrics.isNarrowPhone -> 14.5f
+                else -> 16f
             }
             isNumberStripRow -> when {
-                metrics.isWideDevice -> 23f
-                metrics.isNarrowPhone -> 19.5f
-                else -> 21.5f
+                metrics.isWideDevice -> 18.5f
+                metrics.isNarrowPhone -> 15f
+                else -> 16.5f
             }
-            mode.isMyanmar && metrics.isWideDevice -> if (isDenseRow) 27f else 28.5f
-            mode.isMyanmar && metrics.isNarrowPhone -> if (isDenseRow) 22f else 23.5f
-            mode.isMyanmar && isDenseRow -> 24.5f
-            mode.isMyanmar -> 26f
-            metrics.isWideDevice -> 26f
-            metrics.isNarrowPhone -> 22f
-            else -> 24.5f
+            mode.isMyanmar && metrics.isWideDevice -> if (isDenseRow) 20f else 21f
+            mode.isMyanmar && metrics.isNarrowPhone -> if (isDenseRow) 16f else 16.5f
+            mode.isMyanmar && isDenseRow -> 17.5f
+            mode.isMyanmar -> 18f
+            metrics.isWideDevice -> 22f
+            metrics.isNarrowPhone -> 17.5f
+            else -> 19.5f
         }
 
         val rowMap = HashMap<String, TextStyle>(rowKeys.size)
@@ -739,32 +738,27 @@ private fun computeRowFittedStyles(
             if (rowMap.containsKey(spec.label)) continue
 
             val keyWidthDp = usableRowWidthDp * (spec.weight / totalWeight)
-            val hasTopHint = metrics.showHints && !isNumberStripRow && spec.longPressLabel != null
-            val topInsetDp = when {
-                isNumberStripRow -> 2.dp
-                hasTopHint -> if (metrics.isWideDevice) 6.dp else 5.dp
-                else -> 2.dp
-            }
-            val bottomInsetDp = 2.dp
-
             val safeWidthPx = with(density) {
                 (keyWidthDp - horizontalKeyPad * 2).coerceAtLeast(10.dp).roundToPx()
             }
-            val safeHeightPx = with(density) {
-                (rowHeight - topInsetDp - bottomInsetDp).coerceAtLeast(12.dp).roundToPx()
+            val safeInkHeightPx = with(density) {
+                (rowHeight - 4.dp).coerceAtLeast(14.dp).toPx()
             }
 
             fun styleFor(spValue: Float): TextStyle = TextStyle(
                 fontFamily = fontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = spValue.sp,
-                lineHeight = (spValue * lineHeightMultiplier).sp,
-                platformStyle = platformStyle,
-                lineHeightStyle = lineHeightStyle
+                platformStyle = platformStyle
             )
 
-            var candidateSp = targetSp
             val minSp = 10f
+            // Cap gently if extreme system fontScale would push visible ink past keycap height
+            val maxSpForHeight = with(density) {
+                val oneSpPx = 1f.sp.toPx().coerceAtLeast(0.5f)
+                (safeInkHeightPx / (oneSpPx * visibleInkHeightRatio)).coerceAtLeast(minSp)
+            }
+            var candidateSp = minOf(targetSp, maxSpForHeight)
             var style = styleFor(candidateSp)
             var layout = textMeasurer.measure(
                 text = spec.label,
@@ -773,11 +767,9 @@ private fun computeRowFittedStyles(
                 maxLines = 1
             )
 
-            if (layout.size.width > safeWidthPx || layout.size.height > safeHeightPx) {
+            if (layout.size.width > safeWidthPx) {
                 val widthRatio = safeWidthPx.toFloat() / layout.size.width.coerceAtLeast(1).toFloat()
-                val heightRatio = safeHeightPx.toFloat() / layout.size.height.coerceAtLeast(1).toFloat()
-                val scale = minOf(widthRatio, heightRatio) * 0.96f
-                candidateSp = (candidateSp * scale).coerceIn(minSp, candidateSp)
+                candidateSp = (candidateSp * widthRatio * 0.96f).coerceIn(minSp, candidateSp)
                 style = styleFor(candidateSp)
                 layout = textMeasurer.measure(
                     text = spec.label,
@@ -787,12 +779,8 @@ private fun computeRowFittedStyles(
                 )
 
                 var guard = 0
-                while (
-                    (layout.size.width > safeWidthPx || layout.size.height > safeHeightPx) &&
-                    candidateSp > minSp &&
-                    guard < 5
-                ) {
-                    candidateSp = (candidateSp - 0.75f).coerceAtLeast(minSp)
+                while (layout.size.width > safeWidthPx && candidateSp > minSp && guard < 5) {
+                    candidateSp = (candidateSp - 0.5f).coerceAtLeast(minSp)
                     style = styleFor(candidateSp)
                     layout = textMeasurer.measure(
                         text = spec.label,
@@ -1425,27 +1413,17 @@ private fun KeyCap(
             }
 
             KeyActionType.CHARACTER -> {
-                val topInset = when {
-                    isCompactRow -> 2.dp
-                    hasTopHint -> if (isWideDevice) 6.dp else 5.dp
-                    else -> 2.dp
-                }
-                val bottomInset = 2.dp
                 val horizontalInset = when {
                     isWideDevice -> 3.dp
                     isNarrowPhone -> 1.dp
                     else -> 1.5.dp
                 }
+                val verticalShift = if (hasTopHint && !isCompactRow) 2.dp else 0.dp
 
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(
-                            start = horizontalInset,
-                            end = horizontalInset,
-                            top = topInset,
-                            bottom = bottomInset
-                        ),
+                        .padding(horizontal = horizontalInset),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -1454,11 +1432,14 @@ private fun KeyCap(
                         style = fittedCharStyle ?: TextStyle(
                             fontFamily = if (mode.isMyanmar) MyanmarFontFamily else PlusJakartaFontFamily,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 23.sp,
+                            fontSize = 17.5.sp,
                             platformStyle = PlatformTextStyle(includeFontPadding = false)
                         ),
                         softWrap = false,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier
+                            .wrapContentHeight(unbounded = true)
+                            .offset(y = verticalShift)
                     )
                 }
             }
