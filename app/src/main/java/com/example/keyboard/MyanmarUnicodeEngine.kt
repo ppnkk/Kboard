@@ -11,6 +11,16 @@ data class TextEdit(
 )
 
 /**
+ * Snapshot of the most recent character commit so a fast double-tap can roll back the first
+ * keystroke cleanly (even when Visual or Auto Order reordered marks) before applying the
+ * secondary character.
+ */
+data class LastCommitSnapshot(
+    val deletedText: String,
+    val committedText: String
+)
+
+/**
  * Pure-Kotlin Myanmar Unicode (UTN #11) typing engine supporting true Visual Typing Style
  * as well as Standard Logical Unicode order.
  *
@@ -715,6 +725,54 @@ object MyanmarUnicodeEngine {
         }
         if (idx < 0) return -1
         return if (isConsonant(text[idx])) idx + 1 else -1
+    }
+
+    /**
+     * Atomically replaces the previous keystroke (recorded in [snapshot]) with [replacement]
+     * for Double-Tap secondary key entry. Preserves any Visual/Auto-Order prefix that was
+     * consumed by the first tap (e.g. ေ + double-tap တ → ဝေ, ကေ + double-tap ျ → ကှေ).
+     */
+    fun computeDoubleTapReplaceEdit(
+        textBeforeCursor: String,
+        snapshot: LastCommitSnapshot?,
+        replacement: String,
+        typingStyle: TypingStyle,
+        autoOrderCorrection: Boolean = false
+    ): TextEdit {
+        if (snapshot == null ||
+            snapshot.committedText.isEmpty() ||
+            !textBeforeCursor.endsWith(snapshot.committedText)
+        ) {
+            return computeEdit(
+                textBeforeCursor = textBeforeCursor,
+                incoming = replacement,
+                typingStyle = typingStyle,
+                autoOrderCorrection = autoOrderCorrection
+            )
+        }
+
+        val prefixBeforeRollback = textBeforeCursor.dropLast(snapshot.committedText.length)
+        val restoredBefore = prefixBeforeRollback + snapshot.deletedText
+        val replacementEdit = computeEdit(
+            textBeforeCursor = restoredBefore,
+            incoming = replacement,
+            typingStyle = typingStyle,
+            autoOrderCorrection = autoOrderCorrection
+        )
+        val finalBefore = restoredBefore.dropLast(
+            replacementEdit.deleteBeforeCursor.coerceAtMost(restoredBefore.length)
+        ) + replacementEdit.commitText
+
+        var commonLen = 0
+        val maxCommon = minOf(textBeforeCursor.length, finalBefore.length)
+        while (commonLen < maxCommon && textBeforeCursor[commonLen] == finalBefore[commonLen]) {
+            commonLen++
+        }
+
+        return TextEdit(
+            deleteBeforeCursor = textBeforeCursor.length - commonLen,
+            commitText = finalBefore.substring(commonLen)
+        )
     }
 
     /**

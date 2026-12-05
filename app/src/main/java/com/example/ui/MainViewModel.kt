@@ -11,10 +11,12 @@ import com.example.data.KeyboardLanguage
 import com.example.data.KeyboardSettings
 import com.example.data.KeyboardSettingsRepository
 import com.example.data.KeyboardThemeOption
+import com.example.data.SecondaryKeyGesture
 import com.example.data.TypingStyle
 import com.example.ime.ImeStatus
 import com.example.ime.ImeStatusHelper
 import com.example.keyboard.KeyboardMode
+import com.example.keyboard.LastCommitSnapshot
 import com.example.keyboard.MyanmarUnicodeEngine
 import com.example.keyboard.OfflineWordSuggester
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +59,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
     val studioState: StateFlow<StudioUiState> = _studioState.asStateFlow()
 
+    private var lastCommitSnapshot: LastCommitSnapshot? = null
+
     fun refreshImeStatus() {
         _imeStatus.value = ImeStatusHelper.checkStatus(getApplication())
     }
@@ -66,6 +70,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onSystemTextChanged(newValue: TextFieldValue) {
+        lastCommitSnapshot = null
         _studioState.update { state ->
             val beforeCursor = newValue.text.substring(0, newValue.selection.start.coerceIn(0, newValue.text.length))
             state.copy(
@@ -77,6 +82,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onModeChange(nextMode: KeyboardMode, locked: Boolean) {
+        lastCommitSnapshot = null
         _studioState.update { state ->
             val before = textBeforeCursor(state.textValue)
             state.copy(
@@ -105,10 +111,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 autoOrderCorrection = autoOrderCorrection
             )
 
-            val trimmedBefore = if (edit.deleteBeforeCursor > 0) {
-                before.dropLast(edit.deleteBeforeCursor.coerceAtMost(before.length))
+            val deleteCount = edit.deleteBeforeCursor.coerceAtMost(before.length)
+            val deletedText = if (deleteCount > 0) before.takeLast(deleteCount) else ""
+            val trimmedBefore = if (deleteCount > 0) {
+                before.dropLast(deleteCount)
             } else {
                 before
+            }
+
+            lastCommitSnapshot = if (edit.commitText.isNotEmpty() && start == end) {
+                LastCommitSnapshot(deletedText = deletedText, committedText = edit.commitText)
+            } else {
+                null
             }
 
             val updatedBefore = trimmedBefore + edit.commitText
@@ -126,7 +140,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun onBuiltInReplaceLastCommit(replacement: String) {
+        val currentSettings = settings.value
+        val typingStyle = currentSettings.typingStyle
+        val autoOrderCorrection = currentSettings.autoOrderCorrection
+        val snapshot = lastCommitSnapshot
+        lastCommitSnapshot = null
+        _studioState.update { state ->
+            val current = state.textValue
+            val start = current.selection.min.coerceIn(0, current.text.length)
+            val end = current.selection.max.coerceIn(0, current.text.length)
+            val before = current.text.substring(0, start)
+            val after = current.text.substring(end)
+
+            val edit = MyanmarUnicodeEngine.computeDoubleTapReplaceEdit(
+                textBeforeCursor = before,
+                snapshot = if (start == end) snapshot else null,
+                replacement = replacement,
+                typingStyle = typingStyle,
+                autoOrderCorrection = autoOrderCorrection
+            )
+
+            val deleteCount = edit.deleteBeforeCursor.coerceAtMost(before.length)
+            val trimmedBefore = if (deleteCount > 0) before.dropLast(deleteCount) else before
+            val updatedBefore = trimmedBefore + edit.commitText
+            val updatedText = updatedBefore + after
+            val updatedCursor = updatedBefore.length
+
+            state.copy(
+                textValue = TextFieldValue(
+                    text = updatedText,
+                    selection = TextRange(updatedCursor)
+                ),
+                syllableCount = MyanmarUnicodeEngine.countSyllables(updatedText),
+                suggestions = OfflineWordSuggester.suggest(updatedBefore, state.keyboardMode.isMyanmar)
+            )
+        }
+    }
+
     fun onBuiltInBackspace() {
+        lastCommitSnapshot = null
         _studioState.update { state ->
             val current = state.textValue
             val start = current.selection.min.coerceIn(0, current.text.length)
@@ -155,11 +208,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onBuiltInEnter() {
+        lastCommitSnapshot = null
         onBuiltInCommit("\n")
+        lastCommitSnapshot = null
     }
 
     fun onBuiltInMoveCursor(delta: Int) {
         if (delta == 0) return
+        lastCommitSnapshot = null
         _studioState.update { state ->
             val current = state.textValue
             val text = current.text
@@ -177,9 +233,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun recordRecentEmoji(emoji: String) = repository.recordRecentEmoji(emoji)
+    fun recordRecentEmoji(emoji: String) {
+        lastCommitSnapshot = null
+        repository.recordRecentEmoji(emoji)
+    }
 
     fun onSuggestionClick(word: String) {
+        lastCommitSnapshot = null
         _studioState.update { state ->
             val current = state.textValue
             val start = current.selection.min.coerceIn(0, current.text.length)
@@ -205,6 +265,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearStudioText() {
+        lastCommitSnapshot = null
         _studioState.update { state ->
             state.copy(
                 textValue = TextFieldValue(""),
@@ -218,6 +279,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setTheme(option: KeyboardThemeOption) = repository.setTheme(option)
     fun setAutoOrderCorrection(enabled: Boolean) = repository.setAutoOrderCorrection(enabled)
     fun setTypingStyle(style: TypingStyle) = repository.setTypingStyle(style)
+    fun setSecondaryKeyGesture(gesture: SecondaryKeyGesture) = repository.setSecondaryKeyGesture(gesture)
     fun setShowSuggestions(enabled: Boolean) = repository.setShowSuggestions(enabled)
     fun setShowNumberRow(enabled: Boolean) = repository.setShowNumberRow(enabled)
     fun setShowHintLabels(enabled: Boolean) = repository.setShowHintLabels(enabled)

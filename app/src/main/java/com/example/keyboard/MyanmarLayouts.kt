@@ -241,9 +241,9 @@ object MyanmarLayouts {
                     actionType = KeyActionType.MODE_SYMBOLS
                 ),
                 KeySpec(
-                    label = if (mode == KeyboardMode.SYMBOLS_MYANMAR) "EN" else "မြန်",
+                    label = "☺",
                     weight = 1.05f,
-                    actionType = KeyActionType.SWITCH_LANGUAGE
+                    actionType = KeyActionType.EMOJI
                 ),
                 charKey(",", ",", alt = "၊", altOutput = "\u104A", weight = 0.75f),
                 KeySpec(
@@ -254,16 +254,16 @@ object MyanmarLayouts {
                 ),
                 charKey(".", ".", alt = "။", altOutput = "\u104B", weight = 0.75f),
                 KeySpec(
-                    label = "☺",
+                    label = if (mode == KeyboardMode.SYMBOLS_MYANMAR) "EN" else "မြန်",
                     weight = 1.05f,
-                    actionType = KeyActionType.EMOJI
+                    actionType = KeyActionType.SWITCH_LANGUAGE
                 ),
                 KeySpec(label = "↵", weight = 1.25f, actionType = KeyActionType.ENTER)
             )
 
             mode.isMyanmar -> listOf(
                 KeySpec(label = "၁၂၃", weight = 1.25f, actionType = KeyActionType.MODE_SYMBOLS),
-                KeySpec(label = "EN", weight = 1.05f, actionType = KeyActionType.SWITCH_LANGUAGE),
+                KeySpec(label = "☺", weight = 1.05f, actionType = KeyActionType.EMOJI),
                 charKey("၊", "\u104A", alt = ",", altOutput = ",", weight = 0.75f),
                 KeySpec(
                     label = "မြန်မာ",
@@ -272,13 +272,13 @@ object MyanmarLayouts {
                     actionType = KeyActionType.SPACE
                 ),
                 charKey("။", "\u104B", alt = ".", altOutput = ".", weight = 0.75f),
-                KeySpec(label = "☺", weight = 1.05f, actionType = KeyActionType.EMOJI),
+                KeySpec(label = "EN", weight = 1.05f, actionType = KeyActionType.SWITCH_LANGUAGE),
                 KeySpec(label = "↵", weight = 1.25f, actionType = KeyActionType.ENTER)
             )
 
             else -> listOf(
                 KeySpec(label = "123", weight = 1.25f, actionType = KeyActionType.MODE_SYMBOLS),
-                KeySpec(label = "မြန်", weight = 1.05f, actionType = KeyActionType.SWITCH_LANGUAGE),
+                KeySpec(label = "☺", weight = 1.05f, actionType = KeyActionType.EMOJI),
                 charKey(",", ",", alt = "၊", altOutput = "\u104A", weight = 0.75f),
                 KeySpec(
                     label = "English",
@@ -287,7 +287,7 @@ object MyanmarLayouts {
                     actionType = KeyActionType.SPACE
                 ),
                 charKey(".", ".", alt = "။", altOutput = "\u104B", weight = 0.75f),
-                KeySpec(label = "☺", weight = 1.05f, actionType = KeyActionType.EMOJI),
+                KeySpec(label = "မြန်", weight = 1.05f, actionType = KeyActionType.SWITCH_LANGUAGE),
                 KeySpec(label = "↵", weight = 1.25f, actionType = KeyActionType.ENTER)
             )
         }

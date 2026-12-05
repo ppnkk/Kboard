@@ -203,13 +203,15 @@ class MyanmarUnicodeEngineTest {
             englishBottom.first { it.actionType == com.example.keyboard.KeyActionType.SPACE }.label
         )
 
-        // Verify Spacebar is strictly centered on the bottom row for every keyboard mode
+        // Verify Spacebar is strictly centered with Emoji on the left and Language on the right
         com.example.keyboard.KeyboardMode.entries.forEach { mode ->
             val bottom = com.example.keyboard.MyanmarLayouts.rowsFor(mode, showNumberRow = false).last()
             val spaceIdx = bottom.indexOfFirst { it.actionType == com.example.keyboard.KeyActionType.SPACE }
             val leftKeys = bottom.subList(0, spaceIdx)
             val rightKeys = bottom.subList(spaceIdx + 1, bottom.size)
             assertEquals("Key count symmetry failed for $mode", leftKeys.size, rightKeys.size)
+            assertTrue("Emoji key should be on the left for $mode", leftKeys.any { it.actionType == com.example.keyboard.KeyActionType.EMOJI })
+            assertTrue("Language key should be on the right for $mode", rightKeys.any { it.actionType == com.example.keyboard.KeyActionType.SWITCH_LANGUAGE })
             val leftWeight = leftKeys.sumOf { it.weight.toDouble() }
             val rightWeight = rightKeys.sumOf { it.weight.toDouble() }
             assertEquals("Weight symmetry failed for $mode", leftWeight, rightWeight, 0.001)
@@ -353,5 +355,74 @@ class MyanmarUnicodeEngineTest {
         val edit = MyanmarUnicodeEngine.computeEdit("", expectedWord, TypingStyle.VISUAL, autoOrderCorrection = true)
         assertEquals(0, edit.deleteBeforeCursor)
         assertEquals(expectedWord, edit.commitText)
+    }
+
+    @Test
+    fun doubleTapReplacePreservesVisualAndAutoOrderContext() {
+        fun applyEdit(buffer: String, edit: com.example.keyboard.TextEdit): String {
+            val trimmed = if (edit.deleteBeforeCursor > 0) {
+                buffer.dropLast(edit.deleteBeforeCursor.coerceAtMost(buffer.length))
+            } else {
+                buffer
+            }
+            return trimmed + edit.commitText
+        }
+
+        fun doubleTapAfter(
+            initialBuffer: String,
+            firstTap: String,
+            secondaryOutput: String,
+            style: TypingStyle = TypingStyle.VISUAL,
+            autoOrder: Boolean = true
+        ): String {
+            val edit1 = MyanmarUnicodeEngine.computeEdit(initialBuffer, firstTap, style, autoOrder)
+            val delCount = edit1.deleteBeforeCursor.coerceAtMost(initialBuffer.length)
+            val snapshot = com.example.keyboard.LastCommitSnapshot(
+                deletedText = if (delCount > 0) initialBuffer.takeLast(delCount) else "",
+                committedText = edit1.commitText
+            )
+            val afterFirstTap = applyEdit(initialBuffer, edit1)
+            val edit2 = MyanmarUnicodeEngine.computeDoubleTapReplaceEdit(
+                textBeforeCursor = afterFirstTap,
+                snapshot = snapshot,
+                replacement = secondaryOutput,
+                typingStyle = style,
+                autoOrderCorrection = autoOrder
+            )
+            return applyEdit(afterFirstTap, edit2)
+        }
+
+        // Simple consonant: double-tap တ → ဝ
+        assertEquals("ဝ", doubleTapAfter("", "တ", "ဝ"))
+
+        // Visual prefix preserved: ေ + double-tap တ → ဝေ
+        val pendingE = applyEdit("", MyanmarUnicodeEngine.computeEdit("", "\u1031", TypingStyle.VISUAL, true))
+        assertEquals("ဝေ", doubleTapAfter(pendingE, "တ", "ဝ"))
+
+        // Post-base medial reordered on vowel E: ကေ + double-tap ျ (alt ှ) → ကှေ
+        assertEquals("\u1000\u103E\u1031", doubleTapAfter("\u1000\u1031", "\u103B", "\u103E"))
+
+        // Mid-word double-tap ေ (alt ဗ) in both Auto Order and strict Visual mode: မ + double-tap ေ → မဗ
+        assertEquals("မဗ", doubleTapAfter("မ", "\u1031", "ဗ", TypingStyle.VISUAL, autoOrder = true))
+        assertEquals("မဗ", doubleTapAfter("မ", "\u1031", "ဗ", TypingStyle.VISUAL, autoOrder = false))
+
+        // Vowel/medial replacements: က + double-tap ိ → ကီ, က + double-tap ါ → ကွ
+        assertEquals("ကီ", doubleTapAfter("က", "\u102D", "\u102E"))
+        assertEquals("ကွ", doubleTapAfter("က", "\u102B", "\u103D"))
+
+        // Virama double-tap → သြော်
+        assertEquals("\u101E\u103C\u1031\u102C\u103A", doubleTapAfter("", "\u1039", "\u101E\u103C\u1031\u102C\u103A"))
+    }
+
+    @Test
+    fun secondaryKeyGestureModesResolveCorrectly() {
+        assertTrue(com.example.data.SecondaryKeyGesture.LONG_PRESS.allowsLongPress)
+        assertFalse(com.example.data.SecondaryKeyGesture.LONG_PRESS.allowsDoubleTap)
+
+        assertFalse(com.example.data.SecondaryKeyGesture.DOUBLE_TAP.allowsLongPress)
+        assertTrue(com.example.data.SecondaryKeyGesture.DOUBLE_TAP.allowsDoubleTap)
+
+        assertTrue(com.example.data.SecondaryKeyGesture.BOTH.allowsLongPress)
+        assertTrue(com.example.data.SecondaryKeyGesture.BOTH.allowsDoubleTap)
     }
 }

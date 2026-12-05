@@ -115,6 +115,26 @@ enum class TypingStyle(
     }
 }
 
+enum class SecondaryKeyGesture(
+    val id: String,
+    val label: String
+) {
+    LONG_PRESS("long_press", "Long-Press"),
+    DOUBLE_TAP("double_tap", "Double-Tap"),
+    BOTH("both", "Both");
+
+    val allowsLongPress: Boolean
+        get() = this == LONG_PRESS || this == BOTH
+
+    val allowsDoubleTap: Boolean
+        get() = this == DOUBLE_TAP || this == BOTH
+
+    companion object {
+        fun fromId(id: String?): SecondaryKeyGesture =
+            entries.firstOrNull { it.id == id } ?: BOTH
+    }
+}
+
 enum class AppLanguage(
     val id: String,
     val languageTag: String,
@@ -135,6 +155,7 @@ data class KeyboardSettings(
     val theme: KeyboardThemeOption = KeyboardThemeOption.AUTO_SYSTEM,
     val autoOrderCorrection: Boolean = true,
     val typingStyle: TypingStyle = TypingStyle.VISUAL,
+    val secondaryKeyGesture: SecondaryKeyGesture = SecondaryKeyGesture.BOTH,
     val showSuggestions: Boolean = true,
     val showNumberRow: Boolean = false,
     val showHintLabels: Boolean = true,

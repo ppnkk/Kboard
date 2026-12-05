@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -56,6 +57,7 @@ import com.example.data.KeyHeightOption
 import com.example.data.KeyboardLanguage
 import com.example.data.KeyboardSettings
 import com.example.data.KeyboardThemeOption
+import com.example.data.SecondaryKeyGesture
 import com.example.data.TypingStyle
 import com.example.keyboard.HapticFeedbackService
 import com.example.keyboard.KeyHapticStyle
@@ -69,6 +71,7 @@ fun SettingsScreen(
     onSelectTheme: (KeyboardThemeOption) -> Unit,
     onToggleAutoOrderCorrection: (Boolean) -> Unit,
     onSelectTypingStyle: (TypingStyle) -> Unit,
+    onSelectSecondaryKeyGesture: (SecondaryKeyGesture) -> Unit,
     onToggleSuggestions: (Boolean) -> Unit,
     onToggleNumberRow: (Boolean) -> Unit,
     onToggleHints: (Boolean) -> Unit,
@@ -325,6 +328,48 @@ fun SettingsScreen(
                                                 )
                                             }
                                         }
+                                    }
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.setting_secondary_gesture_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.setting_secondary_gesture_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = MyanmarFontFamily,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            SingleChoiceSegmentedButtonRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("secondary_gesture_selector")
+                            ) {
+                                SecondaryKeyGesture.entries.forEachIndexed { idx, gesture ->
+                                    SegmentedButton(
+                                        selected = settings.secondaryKeyGesture == gesture,
+                                        onClick = { onSelectSecondaryKeyGesture(gesture) },
+                                        shape = SegmentedButtonDefaults.itemShape(
+                                            index = idx,
+                                            count = SecondaryKeyGesture.entries.size
+                                        ),
+                                        modifier = Modifier.testTag("secondary_gesture_${gesture.id}")
+                                    ) {
+                                        Text(
+                                            text = localizedSecondaryGestureLabel(gesture),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
@@ -889,4 +934,11 @@ private fun localizedKeyHeightLabel(option: KeyHeightOption): String = when (opt
     KeyHeightOption.COMPACT -> stringResource(R.string.key_height_compact)
     KeyHeightOption.STANDARD -> stringResource(R.string.key_height_standard)
     KeyHeightOption.TALL -> stringResource(R.string.key_height_tall)
+}
+
+@Composable
+private fun localizedSecondaryGestureLabel(gesture: SecondaryKeyGesture): String = when (gesture) {
+    SecondaryKeyGesture.LONG_PRESS -> stringResource(R.string.secondary_gesture_long_press)
+    SecondaryKeyGesture.DOUBLE_TAP -> stringResource(R.string.secondary_gesture_double_tap)
+    SecondaryKeyGesture.BOTH -> stringResource(R.string.secondary_gesture_both)
 }

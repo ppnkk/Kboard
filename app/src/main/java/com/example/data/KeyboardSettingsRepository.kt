@@ -60,6 +60,9 @@ class KeyboardSettingsRepository private constructor(context: Context) {
         theme = KeyboardThemeOption.fromId(prefs.getString(KEY_THEME, KeyboardThemeOption.AUTO_SYSTEM.id)),
         autoOrderCorrection = prefs.getBoolean(KEY_AUTO_ORDER_CORRECTION, true),
         typingStyle = TypingStyle.fromId(prefs.getString(KEY_TYPING_STYLE, TypingStyle.VISUAL.id)),
+        secondaryKeyGesture = SecondaryKeyGesture.fromId(
+            prefs.getString(KEY_SECONDARY_GESTURE, SecondaryKeyGesture.BOTH.id)
+        ),
         showSuggestions = prefs.getBoolean(KEY_SHOW_SUGGESTIONS, true),
         showNumberRow = prefs.getBoolean(KEY_SHOW_NUMBER_ROW, false),
         showHintLabels = prefs.getBoolean(KEY_SHOW_HINTS, true),
@@ -84,6 +87,10 @@ class KeyboardSettingsRepository private constructor(context: Context) {
 
     fun setTypingStyle(style: TypingStyle) {
         prefs.edit().putString(KEY_TYPING_STYLE, style.id).apply()
+    }
+
+    fun setSecondaryKeyGesture(gesture: SecondaryKeyGesture) {
+        prefs.edit().putString(KEY_SECONDARY_GESTURE, gesture.id).apply()
     }
 
     fun setShowSuggestions(enabled: Boolean) {
@@ -124,6 +131,7 @@ class KeyboardSettingsRepository private constructor(context: Context) {
         private const val KEY_THEME = "theme"
         private const val KEY_AUTO_ORDER_CORRECTION = "auto_order_correction"
         private const val KEY_TYPING_STYLE = "typing_style"
+        private const val KEY_SECONDARY_GESTURE = "secondary_key_gesture"
         private const val KEY_SHOW_SUGGESTIONS = "show_suggestions"
         private const val KEY_SHOW_NUMBER_ROW = "show_number_row"
         private const val KEY_SHOW_HINTS = "show_hints"

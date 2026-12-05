@@ -88,6 +88,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.data.KeyboardSettings
+import com.example.data.SecondaryKeyGesture
 import com.example.keyboard.EmojiCatalog
 import com.example.keyboard.HapticFeedbackService
 import com.example.keyboard.KeyActionType
@@ -159,6 +160,7 @@ fun MyanmarKeyboardView(
     isCompactHeight: Boolean = false,
     onModeChange: (KeyboardMode, Boolean) -> Unit,
     onCommitText: (String) -> Unit,
+    onReplaceLastCommit: (String) -> Unit = onCommitText,
     onEmojiPicked: (String) -> Unit = {},
     onMoveCursor: (Int) -> Unit = {},
     onBackspace: () -> Unit,
@@ -177,6 +179,7 @@ fun MyanmarKeyboardView(
     // Single lightweight in-window key preview (zero WindowManager Popup windows!)
     var activePreview by remember { mutableStateOf<ActiveKeyPreview?>(null) }
     var previewSeq by remember { mutableLongStateOf(0L) }
+    var doubleTapResetSeq by remember { mutableLongStateOf(0L) }
     var showEmojiPicker by remember { mutableStateOf(false) }
     val rootBounds = remember { LayoutBoundsHolder() }
 
@@ -323,6 +326,7 @@ fun MyanmarKeyboardView(
                         isCompactHeight = isCompactHeight,
                         palette = palette,
                         onSuggestionClick = { word ->
+                            doubleTapResetSeq += 1L
                             triggerHaptic(KeyHapticStyle.KEY_TAP)
                             onSuggestionClick(word)
                         },
@@ -348,6 +352,8 @@ fun MyanmarKeyboardView(
                     mode = mode,
                     shiftLocked = shiftLocked,
                     showNumberRow = settings.showNumberRow,
+                    secondaryKeyGesture = settings.secondaryKeyGesture,
+                    doubleTapResetSeq = doubleTapResetSeq,
                     baseRowHeight = settings.keyHeight.rowHeight,
                     enterAction = enterAction,
                     palette = palette,
@@ -357,11 +363,16 @@ fun MyanmarKeyboardView(
                     triggerHaptic = triggerHaptic,
                     onModeChange = onModeChange,
                     onOpenEmoji = {
+                        doubleTapResetSeq += 1L
                         activePreview = null
                         showEmojiPicker = true
                     },
-                    onMoveCursor = onMoveCursor,
+                    onMoveCursor = { delta ->
+                        doubleTapResetSeq += 1L
+                        onMoveCursor(delta)
+                    },
                     onCommitText = onCommitText,
+                    onReplaceLastCommit = onReplaceLastCommit,
                     onBackspace = onBackspace,
                     onEnter = onEnter,
                     onLanguageSwitchLongPress = onLanguageSwitchLongPress,
@@ -452,6 +463,8 @@ private fun KeyRowsGrid(
     mode: KeyboardMode,
     shiftLocked: Boolean,
     showNumberRow: Boolean,
+    secondaryKeyGesture: SecondaryKeyGesture,
+    doubleTapResetSeq: Long,
     baseRowHeight: Dp,
     enterAction: KeyboardEnterAction,
     palette: KeyboardPalette,
@@ -463,6 +476,7 @@ private fun KeyRowsGrid(
     onOpenEmoji: () -> Unit,
     onMoveCursor: (Int) -> Unit,
     onCommitText: (String) -> Unit,
+    onReplaceLastCommit: (String) -> Unit,
     onBackspace: () -> Unit,
     onEnter: () -> Unit,
     onLanguageSwitchLongPress: (() -> Unit)?,
@@ -473,6 +487,8 @@ private fun KeyRowsGrid(
         MyanmarLayouts.rowsFor(mode, showNumberRow)
     }
     var lastShiftTapMs by remember { mutableLongStateOf(0L) }
+    var lastCharTapToken by remember(mode, doubleTapResetSeq) { mutableStateOf<String?>(null) }
+    var lastCharTapMs by remember(mode, doubleTapResetSeq) { mutableLongStateOf(0L) }
 
     // ONE shared TextMeasurer for the entire keyboard (instead of 44 nested SubcomposeLayouts!)
     val textMeasurer = rememberTextMeasurer()
@@ -557,6 +573,7 @@ private fun KeyRowsGrid(
                                 mode = mode,
                                 shiftLocked = shiftLocked,
                                 showHint = metrics.showHints,
+                                allowCharLongPress = secondaryKeyGesture.allowsLongPress,
                                 enterAction = enterAction,
                                 palette = palette,
                                 isCompactRow = isNumberStripRow,
@@ -572,24 +589,59 @@ private fun KeyRowsGrid(
                                 onLongPressHaptic = { triggerHaptic(KeyHapticStyle.LONG_PRESS) },
                                 onDeleteRepeatHaptic = { triggerHaptic(KeyHapticStyle.DELETE_REPEAT) },
                                 onSpaceMoveCursor = { delta ->
+                                    lastCharTapToken = null
+                                    lastCharTapMs = 0L
                                     triggerHaptic(KeyHapticStyle.DELETE_REPEAT)
                                     onMoveCursor(delta)
                                 },
                                 onKeyTap = {
-                                    handleKeyTap(
-                                        keySpec = keySpec,
-                                        mode = mode,
-                                        shiftLocked = shiftLocked,
-                                        lastShiftTapMs = lastShiftTapMs,
-                                        onUpdateShiftTapMs = { lastShiftTapMs = it },
-                                        onModeChange = onModeChange,
-                                        onOpenEmoji = onOpenEmoji,
-                                        onCommitText = onCommitText,
-                                        onBackspace = onBackspace,
-                                        onEnter = onEnter
-                                    )
+                                    val altOutput = keySpec.longPressOutput
+                                    val canDoubleTap = keySpec.actionType == KeyActionType.CHARACTER &&
+                                        secondaryKeyGesture.allowsDoubleTap &&
+                                        mode.isMyanmar &&
+                                        altOutput != null
+                                    val now = System.currentTimeMillis()
+                                    if (canDoubleTap &&
+                                        lastCharTapToken == keyToken &&
+                                        (now - lastCharTapMs) <= DOUBLE_TAP_WINDOW_MS
+                                    ) {
+                                        lastCharTapToken = null
+                                        lastCharTapMs = 0L
+                                        triggerHaptic(KeyHapticStyle.LONG_PRESS)
+                                        onReplaceLastCommit(altOutput!!)
+                                        if (mode.isShifted && !shiftLocked) {
+                                            val unshifted = if (mode == KeyboardMode.MYANMAR_SHIFT) {
+                                                KeyboardMode.MYANMAR_BASE
+                                            } else {
+                                                KeyboardMode.ENGLISH_LOWER
+                                            }
+                                            onModeChange(unshifted, false)
+                                        }
+                                    } else {
+                                        if (canDoubleTap) {
+                                            lastCharTapToken = keyToken
+                                            lastCharTapMs = now
+                                        } else {
+                                            lastCharTapToken = null
+                                            lastCharTapMs = 0L
+                                        }
+                                        handleKeyTap(
+                                            keySpec = keySpec,
+                                            mode = mode,
+                                            shiftLocked = shiftLocked,
+                                            lastShiftTapMs = lastShiftTapMs,
+                                            onUpdateShiftTapMs = { lastShiftTapMs = it },
+                                            onModeChange = onModeChange,
+                                            onOpenEmoji = onOpenEmoji,
+                                            onCommitText = onCommitText,
+                                            onBackspace = onBackspace,
+                                            onEnter = onEnter
+                                        )
+                                    }
                                 },
                                 onKeyLongPress = {
+                                    lastCharTapToken = null
+                                    lastCharTapMs = 0L
                                     when (keySpec.actionType) {
                                         KeyActionType.CHARACTER -> {
                                             val alt = keySpec.longPressOutput ?: keySpec.output
@@ -611,7 +663,11 @@ private fun KeyRowsGrid(
                                         else -> Unit
                                     }
                                 },
-                                onBackspaceRepeat = onBackspace,
+                                onBackspaceRepeat = {
+                                    lastCharTapToken = null
+                                    lastCharTapMs = 0L
+                                    onBackspace()
+                                },
                                 modifier = Modifier
                                     .weight(keySpec.weight)
                                     .fillMaxHeight()
@@ -671,12 +727,13 @@ private fun computeRowFittedStyles(
     // Actual visible glyph ink height ratio relative to fontSize (Noto Sans Myanmar's raw
     // font-box ascent+descent is ~2.1x fontSize for 3-story stacks, which would otherwise
     // crush single keycap glyphs down to ~11sp inside square 38dp keys).
-    val visibleInkHeightRatio = if (mode.isMyanmar) 1.32f else 1.15f
+    val visibleInkHeightRatio = if (mode.isMyanmar) 1.28f else 1.12f
 
+    // Strict horizontal clearance inside the 0.75.dp keycap border so glyphs never touch borders
     val horizontalKeyPad = when {
-        metrics.isWideDevice -> 3.dp
-        metrics.isNarrowPhone -> 1.dp
-        else -> 1.5.dp
+        metrics.isWideDevice -> 4.dp
+        metrics.isNarrowPhone -> 2.dp
+        else -> 2.5.dp
     }
 
     val result = HashMap<Int, Map<String, TextStyle>>(rows.size)
@@ -714,22 +771,22 @@ private fun computeRowFittedStyles(
 
         val targetSp = when {
             isNumberStripRow && mode.isMyanmar -> when {
-                metrics.isWideDevice -> 18f
-                metrics.isNarrowPhone -> 14.5f
-                else -> 16f
+                metrics.isWideDevice -> 22f
+                metrics.isNarrowPhone -> 18.5f
+                else -> 20.5f
             }
             isNumberStripRow -> when {
-                metrics.isWideDevice -> 18.5f
-                metrics.isNarrowPhone -> 15f
-                else -> 16.5f
+                metrics.isWideDevice -> 23f
+                metrics.isNarrowPhone -> 19.5f
+                else -> 21.5f
             }
-            mode.isMyanmar && metrics.isWideDevice -> if (isDenseRow) 20f else 21f
-            mode.isMyanmar && metrics.isNarrowPhone -> if (isDenseRow) 16f else 16.5f
-            mode.isMyanmar && isDenseRow -> 17.5f
-            mode.isMyanmar -> 18f
-            metrics.isWideDevice -> 22f
-            metrics.isNarrowPhone -> 17.5f
-            else -> 19.5f
+            mode.isMyanmar && metrics.isWideDevice -> if (isDenseRow) 26f else 27f
+            mode.isMyanmar && metrics.isNarrowPhone -> if (isDenseRow) 21.5f else 22.5f
+            mode.isMyanmar && isDenseRow -> 23.5f
+            mode.isMyanmar -> 24.5f
+            metrics.isWideDevice -> 28f
+            metrics.isNarrowPhone -> 23f
+            else -> 25f
         }
 
         val rowMap = HashMap<String, TextStyle>(rowKeys.size)
@@ -741,8 +798,9 @@ private fun computeRowFittedStyles(
             val safeWidthPx = with(density) {
                 (keyWidthDp - horizontalKeyPad * 2).coerceAtLeast(10.dp).roundToPx()
             }
+            // Reserve 3.dp top and 3.dp bottom so glyphs stay clearly inside the 0.75.dp border
             val safeInkHeightPx = with(density) {
-                (rowHeight - 4.dp).coerceAtLeast(14.dp).toPx()
+                (rowHeight - 6.dp).coerceAtLeast(14.dp).toPx()
             }
 
             fun styleFor(spValue: Float): TextStyle = TextStyle(
@@ -753,7 +811,6 @@ private fun computeRowFittedStyles(
             )
 
             val minSp = 10f
-            // Cap gently if extreme system fontScale would push visible ink past keycap height
             val maxSpForHeight = with(density) {
                 val oneSpPx = 1f.sp.toPx().coerceAtLeast(0.5f)
                 (safeInkHeightPx / (oneSpPx * visibleInkHeightRatio)).coerceAtLeast(minSp)
@@ -769,7 +826,7 @@ private fun computeRowFittedStyles(
 
             if (layout.size.width > safeWidthPx) {
                 val widthRatio = safeWidthPx.toFloat() / layout.size.width.coerceAtLeast(1).toFloat()
-                candidateSp = (candidateSp * widthRatio * 0.96f).coerceIn(minSp, candidateSp)
+                candidateSp = (candidateSp * widthRatio * 0.95f).coerceIn(minSp, candidateSp)
                 style = styleFor(candidateSp)
                 layout = textMeasurer.measure(
                     text = spec.label,
@@ -779,7 +836,7 @@ private fun computeRowFittedStyles(
                 )
 
                 var guard = 0
-                while (layout.size.width > safeWidthPx && candidateSp > minSp && guard < 5) {
+                while (layout.size.width > safeWidthPx && candidateSp > minSp && guard < 10) {
                     candidateSp = (candidateSp - 0.5f).coerceAtLeast(minSp)
                     style = styleFor(candidateSp)
                     layout = textMeasurer.measure(
@@ -1019,6 +1076,7 @@ private fun KeyCap(
     mode: KeyboardMode,
     shiftLocked: Boolean,
     showHint: Boolean,
+    allowCharLongPress: Boolean,
     enterAction: KeyboardEnterAction,
     palette: KeyboardPalette,
     isCompactRow: Boolean,
@@ -1143,7 +1201,13 @@ private fun KeyCap(
                 color = if (isAction || isShiftActive) Color.Transparent else palette.keyBorder.copy(alpha = 0.75f),
                 shape = RoundedCornerShape(cornerRadius)
             )
-            .pointerInput(keyToken, keySpec.actionType, keySpec.label, keySpec.longPressOutput) {
+            .pointerInput(
+                keyToken,
+                keySpec.actionType,
+                keySpec.label,
+                keySpec.longPressOutput,
+                allowCharLongPress
+            ) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     isPressed = true
@@ -1200,7 +1264,10 @@ private fun KeyCap(
                                 repeatTicks++
                                 delay(75L)
                             }
-                        } else if (keySpec.longPressOutput != null ||
+                        } else if (
+                            (keySpec.actionType == KeyActionType.CHARACTER &&
+                                allowCharLongPress &&
+                                keySpec.longPressOutput != null) ||
                             keySpec.actionType == KeyActionType.SWITCH_LANGUAGE
                         ) {
                             delay(380L)
@@ -1371,7 +1438,7 @@ private fun KeyCap(
                     imageVector = Icons.Outlined.EmojiEmotions,
                     contentDescription = null,
                     tint = fgColor,
-                    modifier = Modifier.size(if (isWideDevice) 22.dp else 20.dp)
+                    modifier = Modifier.size(if (isWideDevice) 24.dp else 22.dp)
                 )
             }
 
@@ -1401,9 +1468,9 @@ private fun KeyCap(
                     style = TextStyle(
                         fontFamily = if (mode.isMyanmar) MyanmarFontFamily else PlusJakartaFontFamily,
                         fontSize = when {
-                            isWideDevice -> 16.sp
+                            isWideDevice -> 17.sp
                             isNarrowPhone -> 13.5.sp
-                            else -> 15.sp
+                            else -> 16.sp
                         },
                         fontWeight = FontWeight.SemiBold,
                         platformStyle = PlatformTextStyle(includeFontPadding = false)
@@ -1414,11 +1481,11 @@ private fun KeyCap(
 
             KeyActionType.CHARACTER -> {
                 val horizontalInset = when {
-                    isWideDevice -> 3.dp
-                    isNarrowPhone -> 1.dp
-                    else -> 1.5.dp
+                    isWideDevice -> 4.dp
+                    isNarrowPhone -> 2.dp
+                    else -> 2.5.dp
                 }
-                val verticalShift = if (hasTopHint && !isCompactRow) 2.dp else 0.dp
+                val verticalShift = if (hasTopHint && !isCompactRow) 1.5.dp else 0.dp
 
                 Box(
                     modifier = Modifier
@@ -1432,7 +1499,7 @@ private fun KeyCap(
                         style = fittedCharStyle ?: TextStyle(
                             fontFamily = if (mode.isMyanmar) MyanmarFontFamily else PlusJakartaFontFamily,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 17.5.sp,
+                            fontSize = 23.5.sp,
                             platformStyle = PlatformTextStyle(includeFontPadding = false)
                         ),
                         softWrap = false,
@@ -1448,3 +1515,4 @@ private fun KeyCap(
 }
 
 private const val MAX_BACKSPACE_REPEAT_TICKS = 120
+private const val DOUBLE_TAP_WINDOW_MS = 340L

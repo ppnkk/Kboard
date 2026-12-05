@@ -28,6 +28,7 @@ import com.example.data.KeyboardSettingsRepository
 import com.example.data.TypingStyle
 import com.example.keyboard.HapticFeedbackService
 import com.example.keyboard.KeyboardMode
+import com.example.keyboard.LastCommitSnapshot
 import com.example.keyboard.MyanmarUnicodeEngine
 import com.example.keyboard.OfflineWordSuggester
 import com.example.ui.AppTab
@@ -58,6 +59,7 @@ class MyanmarInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
     private var suggestions by mutableStateOf<List<String>>(emptyList())
     private var isSystemDark by mutableStateOf(false)
     private var isLandscape by mutableStateOf(false)
+    private var lastCommitSnapshot: LastCommitSnapshot? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -106,12 +108,21 @@ class MyanmarInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
                         onModeChange = { nextMode, locked ->
                             keyboardMode = nextMode
                             shiftLocked = locked
+                            lastCommitSnapshot = null
                             refreshSuggestions()
                         },
                         onCommitText = { text ->
                             commitWithEngine(text, settings.typingStyle, settings.autoOrderCorrection)
                         },
+                        onReplaceLastCommit = { replacement ->
+                            replaceLastCommitWithEngine(
+                                replacement = replacement,
+                                typingStyle = settings.typingStyle,
+                                autoOrderCorrection = settings.autoOrderCorrection
+                            )
+                        },
                         onEmojiPicked = { emoji ->
+                            lastCommitSnapshot = null
                             settingsRepository.recordRecentEmoji(emoji)
                         },
                         onMoveCursor = { delta ->
@@ -157,6 +168,7 @@ class MyanmarInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
             else -> defaultModeFromSettings()
         }
         shiftLocked = false
+        lastCommitSnapshot = null
         refreshSuggestions()
     }
 
@@ -212,16 +224,59 @@ class MyanmarInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
             typingStyle = typingStyle,
             autoOrderCorrection = autoOrderCorrection
         )
-        if (edit.deleteBeforeCursor > 0) {
-            ic.deleteSurroundingText(edit.deleteBeforeCursor, 0)
+        val deleteCount = edit.deleteBeforeCursor.coerceAtMost(before.length)
+        val deletedText = if (deleteCount > 0) before.takeLast(deleteCount) else ""
+        ic.beginBatchEdit()
+        try {
+            if (deleteCount > 0) {
+                ic.deleteSurroundingText(deleteCount, 0)
+            }
+            if (edit.commitText.isNotEmpty()) {
+                ic.commitText(edit.commitText, 1)
+            }
+        } finally {
+            ic.endBatchEdit()
         }
-        if (edit.commitText.isNotEmpty()) {
-            ic.commitText(edit.commitText, 1)
+        lastCommitSnapshot = if (edit.commitText.isNotEmpty()) {
+            LastCommitSnapshot(deletedText = deletedText, committedText = edit.commitText)
+        } else {
+            null
         }
         refreshSuggestions()
     }
 
+    private fun replaceLastCommitWithEngine(
+        replacement: String,
+        typingStyle: TypingStyle,
+        autoOrderCorrection: Boolean
+    ) {
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(24, 0)?.toString().orEmpty()
+        val edit = MyanmarUnicodeEngine.computeDoubleTapReplaceEdit(
+            textBeforeCursor = before,
+            snapshot = lastCommitSnapshot,
+            replacement = replacement,
+            typingStyle = typingStyle,
+            autoOrderCorrection = autoOrderCorrection
+        )
+        val deleteCount = edit.deleteBeforeCursor.coerceAtMost(before.length)
+        ic.beginBatchEdit()
+        try {
+            if (deleteCount > 0) {
+                ic.deleteSurroundingText(deleteCount, 0)
+            }
+            if (edit.commitText.isNotEmpty()) {
+                ic.commitText(edit.commitText, 1)
+            }
+        } finally {
+            ic.endBatchEdit()
+        }
+        lastCommitSnapshot = null
+        refreshSuggestions()
+    }
+
     private fun performBackspace() {
+        lastCommitSnapshot = null
         val ic = currentInputConnection ?: return
         val selected = ic.getSelectedText(0)
         if (!selected.isNullOrEmpty()) {
@@ -238,12 +293,14 @@ class MyanmarInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
 
     private fun moveCursor(delta: Int) {
         if (delta == 0) return
+        lastCommitSnapshot = null
         val keyCode = if (delta < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
         sendDownUpKeyEvents(keyCode)
         refreshSuggestions()
     }
 
     private fun applySuggestion(word: String) {
+        lastCommitSnapshot = null
         val ic = currentInputConnection ?: return
         val before = ic.getTextBeforeCursor(32, 0)?.toString().orEmpty()
         val rawTokenLength = OfflineWordSuggester.extractRawTokenLength(before)
@@ -256,6 +313,7 @@ class MyanmarInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
     }
 
     private fun performEnterAction() {
+        lastCommitSnapshot = null
         val ic = currentInputConnection ?: return
         val info = currentInputEditorInfo
         val actionId = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
