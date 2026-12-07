@@ -1,14 +1,15 @@
 package com.example.keyboard
 
 /**
- * Authentic Bagan Myanmar Keyboard mobile layout (11 / 10 / 9+2 rows) paired with English QWERTY
- * and Myanmar/Latin Symbols layers.
+ * Compact Bagan-inspired Myanmar Keyboard mobile layout (11 / 10 / 9+2 rows) paired with English
+ * QWERTY and Myanmar/Latin Symbols layers.
  *
- * Row 1 (11): ဆ တ န မ အ ပ က င သ စ ဟ
- * Row 2 (11): ေ ျ ိ ် ါ ့ ြ ု ူ း ္
- * Row 3 (9):  [⇧] ဖ ထ ခ လ ဘ ည ာ ယ ရ [⌫]
+ * Row 1 (11): ဆ တ န မ အ ပ က င သ စ ရ
+ * Row 2 (10): ေ ျ ိ ် ့ ြ ု ူ း ္
+ * Row 3 (9):  [⇧] ဖ ထ ခ လ ဘ ည ာ ယ ဟ [⌫]  (unified smart ာ/ါ key auto-selects တာ vs ပါ)
+ * Bottom:     [၁၂၃] [☺] [⚙] [မြန်မာ] [၊(။)] [EN] [↵]
  *
- * Every shifted key is also directly reachable via long-press on its Base keycap.
+ * Every shifted key is also directly reachable via Long-Press / Double-Tap on its Base keycap.
  */
 object MyanmarLayouts {
 
@@ -53,7 +54,7 @@ object MyanmarLayouts {
         charKey("0", "0", alt = "၀")
     )
 
-    // Authentic Bagan Myanmar Base layout (11 + 10 + 9 character keys)
+    // Compact Bagan Myanmar Base layout (11 + 10 + 9 character keys; unified smart ာ/ါ on Row 3, ္ at end of Row 2)
     private val baganBaseRows: List<List<KeySpec>> = listOf(
         listOf(
             charKey("ဆ", "\u1006", alt = "ဈ", altOutput = "\u1008"),
@@ -66,14 +67,13 @@ object MyanmarLayouts {
             charKey("င", "\u1004", alt = "၍", altOutput = "\u104D"),
             charKey("သ", "\u101E", alt = "ဿ", altOutput = "\u103F"),
             charKey("စ", "\u1005", alt = "ဏ", altOutput = "\u100F"),
-            charKey("ဟ", "\u101F", alt = "ဧ", altOutput = "\u1027")
+            charKey("ရ", "\u101B", alt = "ဧ", altOutput = "\u1027")
         ),
         listOf(
             charKey("ေ", "\u1031", alt = "ဗ", altOutput = "\u1017"),
             charKey("ျ", "\u103B", alt = "ှ", altOutput = "\u103E"),
             charKey("ိ", "\u102D", alt = "ီ", altOutput = "\u102E"),
             charKey("်", "\u103A", alt = "၌", altOutput = "\u104C"),
-            charKey("ါ", "\u102B", alt = "ွ", altOutput = "\u103D"),
             charKey("့", "\u1037", alt = "ံ", altOutput = "\u1036"),
             charKey("ြ", "\u103C", alt = "ဲ", altOutput = "\u1032"),
             charKey("ု", "\u102F", alt = "ဒ", altOutput = "\u1012"),
@@ -89,14 +89,14 @@ object MyanmarLayouts {
             charKey("လ", "\u101C", alt = "ဠ", altOutput = "\u1020"),
             charKey("ဘ", "\u1018", alt = "ဋ", altOutput = "\u100B"),
             charKey("ည", "\u100A", alt = "ဉ", altOutput = "\u1009"),
-            charKey("ာ", "\u102C", alt = "၏", altOutput = "\u104F"),
+            charKey("ာ", "\u102C", alt = "ွ", altOutput = "\u103D"),
             charKey("ယ", "\u101A", alt = "ဍ", altOutput = "\u100D"),
-            charKey("ရ", "\u101B", alt = "ဎ", altOutput = "\u100E"),
+            charKey("ဟ", "\u101F", alt = "ဎ", altOutput = "\u100E"),
             KeySpec(label = "⌫", weight = 1.25f, actionType = KeyActionType.BACKSPACE)
         )
     )
 
-    // Authentic Bagan Myanmar Shift layout (matches every top-right hint on Base keys)
+    // Compact Bagan Myanmar Shift layout (matches every top-right hint on Base keys)
     private val baganShiftRows: List<List<KeySpec>> = listOf(
         listOf(
             charKey("ဈ", "\u1008", alt = "၁", altOutput = "\u1041"),
@@ -115,8 +115,7 @@ object MyanmarLayouts {
             charKey("ဗ", "\u1017"),
             charKey("ှ", "\u103E"),
             charKey("ီ", "\u102E"),
-            charKey("၌", "\u104C"),
-            charKey("ွ", "\u103D"),
+            charKey("၌", "\u104C", alt = "၏", altOutput = "\u104F"),
             charKey("ံ", "\u1036"),
             charKey("ဲ", "\u1032"),
             charKey("ဒ", "\u1012"),
@@ -132,7 +131,7 @@ object MyanmarLayouts {
             charKey("ဠ", "\u1020"),
             charKey("ဋ", "\u100B"),
             charKey("ဉ", "\u1009"),
-            charKey("၏", "\u104F"),
+            charKey("ွ", "\u103D"),
             charKey("ဍ", "\u100D"),
             charKey("ဎ", "\u100E"),
             KeySpec(label = "⌫", weight = 1.25f, actionType = KeyActionType.BACKSPACE)
@@ -245,14 +244,22 @@ object MyanmarLayouts {
                     weight = 1.05f,
                     actionType = KeyActionType.EMOJI
                 ),
-                charKey(",", ",", alt = "၊", altOutput = "\u104A", weight = 0.75f),
+                KeySpec(
+                    label = "⚙",
+                    weight = 0.75f,
+                    actionType = KeyActionType.SETTINGS
+                ),
                 KeySpec(
                     label = if (mode == KeyboardMode.SYMBOLS_MYANMAR) "မြန်မာ" else "English",
                     output = " ",
                     weight = 3.50f,
                     actionType = KeyActionType.SPACE
                 ),
-                charKey(".", ".", alt = "။", altOutput = "\u104B", weight = 0.75f),
+                if (mode == KeyboardMode.SYMBOLS_MYANMAR) {
+                    charKey("၊", "\u104A", alt = "။", altOutput = "\u104B", weight = 0.75f)
+                } else {
+                    charKey(".", ".", alt = ",", altOutput = ",", weight = 0.75f)
+                },
                 KeySpec(
                     label = if (mode == KeyboardMode.SYMBOLS_MYANMAR) "EN" else "မြန်",
                     weight = 1.05f,
@@ -264,14 +271,14 @@ object MyanmarLayouts {
             mode.isMyanmar -> listOf(
                 KeySpec(label = "၁၂၃", weight = 1.25f, actionType = KeyActionType.MODE_SYMBOLS),
                 KeySpec(label = "☺", weight = 1.05f, actionType = KeyActionType.EMOJI),
-                charKey("၊", "\u104A", alt = ",", altOutput = ",", weight = 0.75f),
+                KeySpec(label = "⚙", weight = 0.75f, actionType = KeyActionType.SETTINGS),
                 KeySpec(
                     label = "မြန်မာ",
                     output = " ",
                     weight = 3.50f,
                     actionType = KeyActionType.SPACE
                 ),
-                charKey("။", "\u104B", alt = ".", altOutput = ".", weight = 0.75f),
+                charKey("၊", "\u104A", alt = "။", altOutput = "\u104B", weight = 0.75f),
                 KeySpec(label = "EN", weight = 1.05f, actionType = KeyActionType.SWITCH_LANGUAGE),
                 KeySpec(label = "↵", weight = 1.25f, actionType = KeyActionType.ENTER)
             )
@@ -279,14 +286,14 @@ object MyanmarLayouts {
             else -> listOf(
                 KeySpec(label = "123", weight = 1.25f, actionType = KeyActionType.MODE_SYMBOLS),
                 KeySpec(label = "☺", weight = 1.05f, actionType = KeyActionType.EMOJI),
-                charKey(",", ",", alt = "၊", altOutput = "\u104A", weight = 0.75f),
+                KeySpec(label = "⚙", weight = 0.75f, actionType = KeyActionType.SETTINGS),
                 KeySpec(
                     label = "English",
                     output = " ",
                     weight = 3.50f,
                     actionType = KeyActionType.SPACE
                 ),
-                charKey(".", ".", alt = "။", altOutput = "\u104B", weight = 0.75f),
+                charKey(".", ".", alt = ",", altOutput = ",", weight = 0.75f),
                 KeySpec(label = "မြန်", weight = 1.05f, actionType = KeyActionType.SWITCH_LANGUAGE),
                 KeySpec(label = "↵", weight = 1.25f, actionType = KeyActionType.ENTER)
             )

@@ -8,6 +8,9 @@ import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.OnBackPressedDispatcherOwner
+import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,7 +20,10 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
@@ -37,21 +43,37 @@ import com.example.ui.keyboard.MyanmarKeyboardView
 import com.example.ui.theme.MyanKeyTheme
 
 /**
- * Real Android system InputMethodService (IME) for MyanKey.
- * 100% offline, zero permissions, lightweight Compose keyboard UI.
+ * Real Android system InputMethodService (IME) for Kboard.
+ * 100% offline, Direct-Boot aware, lightweight Compose keyboard UI.
  */
-class MyanmarInputMethodService : InputMethodService(), LifecycleOwner, SavedStateRegistryOwner {
+class MyanmarInputMethodService :
+    InputMethodService(),
+    LifecycleOwner,
+    ViewModelStoreOwner,
+    SavedStateRegistryOwner,
+    OnBackPressedDispatcherOwner {
 
     private val lifecycleRegistry = LifecycleRegistry(this)
+    private val store = ViewModelStore()
     private val savedStateRegistryController = SavedStateRegistryController.create(this)
+    private val backPressedDispatcher = OnBackPressedDispatcher {
+        requestHideSelf(0)
+    }
 
     override val lifecycle: Lifecycle
         get() = lifecycleRegistry
 
+    override val viewModelStore: ViewModelStore
+        get() = store
+
     override val savedStateRegistry: SavedStateRegistry
         get() = savedStateRegistryController.savedStateRegistry
 
+    override val onBackPressedDispatcher: OnBackPressedDispatcher
+        get() = backPressedDispatcher
+
     private lateinit var settingsRepository: KeyboardSettingsRepository
+    private var activeInputView: ComposeView? = null
 
     private var keyboardMode by mutableStateOf(KeyboardMode.MYANMAR_BASE)
     private var shiftLocked by mutableStateOf(false)
@@ -59,12 +81,13 @@ class MyanmarInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
     private var suggestions by mutableStateOf<List<String>>(emptyList())
     private var isSystemDark by mutableStateOf(false)
     private var isLandscape by mutableStateOf(false)
+    private var isSensitiveField by mutableStateOf(false)
     private var lastCommitSnapshot: LastCommitSnapshot? = null
 
     override fun onCreate() {
         super.onCreate()
         savedStateRegistryController.performRestore(null)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        moveLifecycleTo(Lifecycle.State.CREATED)
         settingsRepository = KeyboardSettingsRepository.getInstance(this)
         isSystemDark = isNightModeActive(resources.configuration)
         isLandscape = isLandscapeOrientation(resources.configuration)
@@ -81,16 +104,15 @@ class MyanmarInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
     }
 
     override fun onCreateInputView(): View {
-        // Attach LifecycleOwner and SavedStateRegistryOwner to IME DecorView for ComposeView
-        window?.window?.decorView?.let { decorView ->
-            decorView.setViewTreeLifecycleOwner(this)
-            decorView.setViewTreeSavedStateRegistryOwner(this)
-        }
+        activeInputView?.disposeComposition()
+        attachWindowOwners()
 
         return ComposeView(this).apply {
             setViewTreeLifecycleOwner(this@MyanmarInputMethodService)
+            setViewTreeViewModelStoreOwner(this@MyanmarInputMethodService)
             setViewTreeSavedStateRegistryOwner(this@MyanmarInputMethodService)
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(lifecycle))
+            setViewTreeOnBackPressedDispatcherOwner(this@MyanmarInputMethodService)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 val settings by settingsRepository.settings.collectAsState()
                 val recentEmojis by settingsRepository.recentEmojis.collectAsState()
@@ -151,25 +173,43 @@ class MyanmarInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
                     )
                 }
             }
+        }.also { createdView ->
+            activeInputView = createdView
         }
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        attachWindowOwners()
+        moveLifecycleTo(Lifecycle.State.RESUMED)
         isSystemDark = isNightModeActive(resources.configuration)
         isLandscape = isLandscapeOrientation(resources.configuration)
 
         enterAction = mapEnterAction(info)
+        val passwordField = isPasswordInput(info)
+        val noLearning = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
+        isSensitiveField = passwordField || noLearning
+
         keyboardMode = when (info?.inputType?.and(InputType.TYPE_MASK_CLASS)) {
             InputType.TYPE_CLASS_NUMBER,
             InputType.TYPE_CLASS_PHONE -> KeyboardMode.SYMBOLS_LATIN
-            else -> defaultModeFromSettings()
+            else -> if (passwordField) KeyboardMode.ENGLISH_LOWER else defaultModeFromSettings()
         }
         shiftLocked = false
         lastCommitSnapshot = null
         refreshSuggestions()
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        attachWindowOwners()
+        moveLifecycleTo(Lifecycle.State.RESUMED)
+    }
+
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        HapticFeedbackService.getInstance(this).cancel()
+        moveLifecycleTo(Lifecycle.State.CREATED)
     }
 
     override fun onUpdateSelection(
@@ -194,14 +234,45 @@ class MyanmarInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         HapticFeedbackService.getInstance(this).cancel()
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        moveLifecycleTo(Lifecycle.State.CREATED)
     }
 
     override fun onDestroy() {
+        activeInputView?.disposeComposition()
+        activeInputView = null
         HapticFeedbackService.getInstance(this).cancel()
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        moveLifecycleTo(Lifecycle.State.DESTROYED)
+        store.clear()
         super.onDestroy()
+    }
+
+    private fun attachWindowOwners() {
+        window?.window?.decorView?.let { decorView ->
+            decorView.setViewTreeLifecycleOwner(this)
+            decorView.setViewTreeViewModelStoreOwner(this)
+            decorView.setViewTreeSavedStateRegistryOwner(this)
+            decorView.setViewTreeOnBackPressedDispatcherOwner(this)
+        }
+    }
+
+    private fun moveLifecycleTo(target: Lifecycle.State) {
+        if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
+            lifecycleRegistry.currentState = target
+        }
+    }
+
+    private fun isPasswordInput(info: EditorInfo?): Boolean {
+        if (info == null) return false
+        val inputType = info.inputType
+        val clazz = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        return when (clazz) {
+            InputType.TYPE_CLASS_TEXT -> variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> false
+        }
     }
 
     private fun defaultModeFromSettings(): KeyboardMode {
@@ -331,6 +402,10 @@ class MyanmarInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
     }
 
     private fun refreshSuggestions() {
+        if (isSensitiveField) {
+            suggestions = emptyList()
+            return
+        }
         val before = currentInputConnection?.getTextBeforeCursor(32, 0)?.toString().orEmpty()
         suggestions = OfflineWordSuggester.suggest(
             textBeforeCursor = before,
@@ -358,7 +433,7 @@ class MyanmarInputMethodService : InputMethodService(), LifecycleOwner, SavedSta
             )
             putExtra(MainActivity.EXTRA_OPEN_TAB, AppTab.SETTINGS.name)
         }
-        startActivity(intent)
+        runCatching { startActivity(intent) }
     }
 
     private fun isNightModeActive(config: Configuration): Boolean =

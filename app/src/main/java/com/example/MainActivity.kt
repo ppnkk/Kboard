@@ -1,10 +1,16 @@
 package com.example
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.res.AssetManager
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -121,19 +127,34 @@ fun MyanKeyApp(
     val studioState by viewModel.studioState.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
 
+    val activityResultRegistryOwner = LocalActivityResultRegistryOwner.current
+    val onBackPressedDispatcherOwner = LocalOnBackPressedDispatcherOwner.current
+
     val localizedConfiguration = remember(baseConfiguration, settings.appLanguage) {
         Configuration(baseConfiguration).apply {
             setLocale(Locale.forLanguageTag(settings.appLanguage.languageTag))
         }
     }
     val localizedContext = remember(activityContext, localizedConfiguration) {
-        activityContext.createConfigurationContext(localizedConfiguration)
+        val localizedResources = activityContext.createConfigurationContext(localizedConfiguration).resources
+        LocalizedActivityContextWrapper(
+            base = activityContext,
+            localizedResources = localizedResources
+        )
     }
 
-    CompositionLocalProvider(
-        LocalConfiguration provides localizedConfiguration,
-        LocalContext provides localizedContext
-    ) {
+    val compositionLocals = buildList {
+        add(LocalConfiguration provides localizedConfiguration)
+        add(LocalContext provides localizedContext)
+        if (activityResultRegistryOwner != null) {
+            add(LocalActivityResultRegistryOwner provides activityResultRegistryOwner)
+        }
+        if (onBackPressedDispatcherOwner != null) {
+            add(LocalOnBackPressedDispatcherOwner provides onBackPressedDispatcherOwner)
+        }
+    }.toTypedArray()
+
+    CompositionLocalProvider(*compositionLocals) {
         MyanKeyTheme(
             darkTheme = settings.theme.isDarkTheme(systemDark),
             burmeseTypography = settings.appLanguage == AppLanguage.BURMESE
@@ -306,6 +327,7 @@ fun MyanKeyApp(
                             onToggleHaptic = viewModel::setHapticFeedback,
                             onSelectHapticStrength = viewModel::setHapticStrength,
                             onSelectKeyHeight = viewModel::setKeyHeight,
+                            onSelectKeyFontSize = viewModel::setKeyFontSize,
                             onSelectDefaultLanguage = viewModel::setDefaultLanguage,
                             onToggleSplitWide = viewModel::setSplitOnWideScreens,
                             onCopiedMessage = { message ->
@@ -321,4 +343,16 @@ fun MyanKeyApp(
     }
     }
     }
+}
+
+/**
+ * Overrides localized Resources for in-app English/Burmese switching while preserving the
+ * Activity base context chain so ActivityResultRegistryOwner and system services remain intact.
+ */
+private class LocalizedActivityContextWrapper(
+    base: Context,
+    private val localizedResources: Resources
+) : ContextWrapper(base) {
+    override fun getResources(): Resources = localizedResources
+    override fun getAssets(): AssetManager = localizedResources.assets
 }

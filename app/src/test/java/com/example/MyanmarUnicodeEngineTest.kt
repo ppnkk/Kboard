@@ -97,8 +97,9 @@ class MyanmarUnicodeEngineTest {
 
     @Test
     fun preservesKinziAndStackedConsonants() {
-        // မင်္ဂလာပါ
-        val mingalaba = "\u1019\u1004\u103A\u1039\u1002\u101C\u102C\u1015\u102C"
+        // မင်္ဂလာပါ (smart AA selects tall ါ U+102B for ပါ even if ာ U+102C is typed)
+        val mingalaba = "\u1019\u1004\u103A\u1039\u1002\u101C\u102C\u1015\u102B"
+        assertEquals(mingalaba, typeSequence("\u1019\u1004\u103A\u1039\u1002\u101C\u102C\u1015\u102C"))
         assertEquals(mingalaba, typeSequence(mingalaba))
     }
 
@@ -119,17 +120,18 @@ class MyanmarUnicodeEngineTest {
             showNumberRow = false
         )
 
-        // Verify authentic Bagan Row 1 (11 keys: ဆ..ဟ), Row 2 (11 keys: ေ..း + ္), Row 3 (Shift + ဖ..ရ + Backspace)
-        assertEquals(listOf("ဆ", "တ", "န", "မ", "အ", "ပ", "က", "င", "သ", "စ", "ဟ"), baseRows[0].map { it.label })
-        assertEquals(listOf("ေ", "ျ", "ိ", "်", "ါ", "့", "ြ", "ု", "ူ", "း", "္"), baseRows[1].map { it.label })
-        assertEquals(listOf("ဖ", "ထ", "ခ", "လ", "ဘ", "ည", "ာ", "ယ", "ရ"), baseRows[2].drop(1).dropLast(1).map { it.label })
+        // Verify compact Bagan Row 1 (11 keys: ဆ..ရ), Row 2 (10 keys: ေ..္), Row 3 (Shift + ဖ..ည + ာ + ယ ဟ + Backspace)
+        assertEquals(listOf("ဆ", "တ", "န", "မ", "အ", "ပ", "က", "င", "သ", "စ", "ရ"), baseRows[0].map { it.label })
+        assertEquals(listOf("ေ", "ျ", "ိ", "်", "့", "ြ", "ု", "ူ", "း", "္"), baseRows[1].map { it.label })
+        assertEquals(listOf("ဖ", "ထ", "ခ", "လ", "ဘ", "ည", "ာ", "ယ", "ဟ"), baseRows[2].drop(1).dropLast(1).map { it.label })
 
         // Verify all 33 Myanmar consonants (\u1000..\u1021) + essential vowels/medials/tones exist across Base + Shift
-        val allOutputs = (baseRows + shiftRows).flatten().map { it.output }.toSet()
+        // (unified smart ာ key handles both \u102C and \u102B automatically)
+        val allOutputs = (baseRows + shiftRows).flatten().flatMap { listOfNotNull(it.output, it.longPressOutput) }.toSet()
         for (cp in '\u1000'..'\u1021') {
             assertTrue("Missing Myanmar consonant $cp", cp.toString() in allOutputs)
         }
-        val essentialMarks = listOf("\u1031", "\u103B", "\u103C", "\u103D", "\u103E", "\u102D", "\u102E", "\u102F", "\u1030", "\u102B", "\u102C", "\u1032", "\u1036", "\u1037", "\u1038", "\u1039", "\u103A")
+        val essentialMarks = listOf("\u1031", "\u103B", "\u103C", "\u103D", "\u103E", "\u102D", "\u102E", "\u102F", "\u1030", "\u102C", "\u1032", "\u1036", "\u1037", "\u1038", "\u1039", "\u103A", "\u104F")
         essentialMarks.forEach { mark ->
             assertTrue("Missing Myanmar mark $mark", mark in allOutputs)
         }
@@ -203,7 +205,7 @@ class MyanmarUnicodeEngineTest {
             englishBottom.first { it.actionType == com.example.keyboard.KeyActionType.SPACE }.label
         )
 
-        // Verify Spacebar is strictly centered with Emoji on the left and Language on the right
+        // Verify Spacebar is strictly centered with Emoji + Settings on the left and combined punctuation + Language on the right
         com.example.keyboard.KeyboardMode.entries.forEach { mode ->
             val bottom = com.example.keyboard.MyanmarLayouts.rowsFor(mode, showNumberRow = false).last()
             val spaceIdx = bottom.indexOfFirst { it.actionType == com.example.keyboard.KeyActionType.SPACE }
@@ -211,7 +213,18 @@ class MyanmarUnicodeEngineTest {
             val rightKeys = bottom.subList(spaceIdx + 1, bottom.size)
             assertEquals("Key count symmetry failed for $mode", leftKeys.size, rightKeys.size)
             assertTrue("Emoji key should be on the left for $mode", leftKeys.any { it.actionType == com.example.keyboard.KeyActionType.EMOJI })
+            assertTrue("Settings key should be on the bottom row left for $mode", leftKeys.any { it.actionType == com.example.keyboard.KeyActionType.SETTINGS })
             assertTrue("Language key should be on the right for $mode", rightKeys.any { it.actionType == com.example.keyboard.KeyActionType.SWITCH_LANGUAGE })
+            val punctKey = rightKeys.first { it.actionType == com.example.keyboard.KeyActionType.CHARACTER }
+            if (mode.isMyanmar) {
+                assertEquals("၊", punctKey.label)
+                assertEquals("\u104A", punctKey.output)
+                assertEquals("။", punctKey.longPressLabel)
+                assertEquals("\u104B", punctKey.longPressOutput)
+            } else {
+                assertEquals(".", punctKey.label)
+                assertEquals(",", punctKey.longPressLabel)
+            }
             val leftWeight = leftKeys.sumOf { it.weight.toDouble() }
             val rightWeight = rightKeys.sumOf { it.weight.toDouble() }
             assertEquals("Weight symmetry failed for $mode", leftWeight, rightWeight, 0.001)
@@ -280,6 +293,27 @@ class MyanmarUnicodeEngineTest {
             "အဆင်ပြေလား",
             typeAutoSequence("\u1021\u1006\u1004\u103A\u1015\u103C\u1031\u101C\u102C\u1038")
         )
+        // Mixed order: အ + ဆ + င + ် + ေ + ပ + ြ + လ + ာ + း -> အဆင်ပြေလား (Auto Order & Visual)
+        assertEquals(
+            "အဆင်ပြေလား",
+            typeAutoSequence("\u1021\u1006\u1004\u103A\u1031\u1015\u103C\u101C\u102C\u1038")
+        )
+        assertEquals(
+            "အဆင်ပြေလား",
+            typeSequence("\u1021\u1006\u1004\u103A\u1031\u1015\u103C\u101C\u102C\u1038", TypingStyle.VISUAL)
+        )
+        assertEquals(
+            "အဆင်ပြေတယ်",
+            typeAutoSequence("\u1021\u1006\u1004\u103A\u1031\u1015\u103C\u1010\u101A\u103A")
+        )
+        assertEquals(
+            "အဆင်ပြေပါတယ်",
+            typeAutoSequence("\u1021\u1006\u1004\u103A\u1031\u1015\u103C\u1015\u102C\u1010\u101A\u103A")
+        )
+        assertEquals(
+            "ပြေလေး",
+            typeAutoSequence("\u1031\u1015\u103C\u1031\u101C\u1038")
+        )
     }
 
     @Test
@@ -317,6 +351,18 @@ class MyanmarUnicodeEngineTest {
         assertEquals("မဖြစ်", typeAutoSequence("\u1019\u1016\u103C\u1005\u103A"))
         assertEquals("မပြီး", typeAutoSequence("\u1019\u103C\u1015\u102E\u1038"))
         assertEquals("မကြိုက်", typeAutoSequence("\u1019\u103C\u1000\u102D\u102F\u1000\u103A"))
+
+        // ည + ေ + C (visual & double ေ) -> ညနေ, ဒီညနေ, ညဈေး, ညပြေး; while phonetic ညနေ and ညောင် stay intact
+        assertEquals("ညနေ", typeAutoSequence("\u100A\u1031\u1014"))
+        assertEquals("ညနေ", typeAutoSequence("\u100A\u1031\u1031\u1014"))
+        assertEquals("ညနေ", typeAutoSequence("\u100A\u1014\u1031"))
+        assertEquals("ညနေ", typeSequence("\u100A\u1031\u1014", TypingStyle.VISUAL))
+        assertEquals("ဒီညနေ", typeAutoSequence("\u1012\u102E\u100A\u1031\u1014"))
+        assertEquals("ညဈေး", typeAutoSequence("\u100A\u1031\u1008\u1038"))
+        assertEquals("ညပြေး", typeAutoSequence("\u100A\u1031\u103C\u1015\u1038"))
+        assertEquals("ညောင်", typeAutoSequence("\u100A\u1031\u102C\u1004\u103A"))
+        assertEquals("ညောင်း", typeAutoSequence("\u100A\u1031\u102C\u1004\u103A\u1038"))
+        assertEquals("တနေကုန်", typeAutoSequence("\u1010\u1031\u1014\u1000\u102F\u1014\u103A"))
 
         // Canonical ligature ဥ + ီ -> ဦ and ံ + ု -> ုံ
         assertEquals("ဦး", typeAutoSequence("\u1025\u102E\u1038"))
@@ -406,12 +452,60 @@ class MyanmarUnicodeEngineTest {
         assertEquals("မဗ", doubleTapAfter("မ", "\u1031", "ဗ", TypingStyle.VISUAL, autoOrder = true))
         assertEquals("မဗ", doubleTapAfter("မ", "\u1031", "ဗ", TypingStyle.VISUAL, autoOrder = false))
 
-        // Vowel/medial replacements: က + double-tap ိ → ကီ, က + double-tap ါ → ကွ
+        // Vowel/medial replacements: က + double-tap ိ → ကီ, က + double-tap ာ → ကွ, ပ + double-tap ာ → ပွ, ၊ double-tap → ။
         assertEquals("ကီ", doubleTapAfter("က", "\u102D", "\u102E"))
-        assertEquals("ကွ", doubleTapAfter("က", "\u102B", "\u103D"))
+        assertEquals("ကွ", doubleTapAfter("က", "\u102C", "\u103D"))
+        assertEquals("ပွ", doubleTapAfter("ပ", "\u102C", "\u103D"))
+        assertEquals("။", doubleTapAfter("က", "\u104A", "\u104B").takeLast(1))
 
         // Virama double-tap → သြော်
         assertEquals("\u101E\u103C\u1031\u102C\u103A", doubleTapAfter("", "\u1039", "\u101E\u103C\u1031\u102C\u103A"))
+    }
+
+    @Test
+    fun smartAaKeyAutoSelectsRoundAndTallFormsAcrossAllModes() {
+        // Explicit user examples: တ + ါ/ာ = တာ (\u1010\u102C), ပ + ါ/ာ = ပါ (\u1015\u102B)
+        assertEquals("\u1010\u102C", typeAutoSequence("\u1010\u102B"))
+        assertEquals("\u1010\u102C", typeAutoSequence("\u1010\u102C"))
+        assertEquals("\u1015\u102B", typeAutoSequence("\u1015\u102B"))
+        assertEquals("\u1015\u102B", typeAutoSequence("\u1015\u102C"))
+
+        // Works in Visual and Logical manual modes as well
+        assertEquals("\u1010\u102C", typeSequence("\u1010\u102B", TypingStyle.VISUAL))
+        assertEquals("\u1015\u102B", typeSequence("\u1015\u102C", TypingStyle.VISUAL))
+        assertEquals("\u1010\u102C", typeSequence("\u1010\u102B", TypingStyle.LOGICAL))
+        assertEquals("\u1015\u102B", typeSequence("\u1015\u102C", TypingStyle.LOGICAL))
+
+        // All 6 tall-AA consonants: ခါ, ဂါ, ငါ, ဒါ, ပါ, ဝါ
+        assertEquals("\u1001\u102B", typeAutoSequence("\u1001\u102C"))
+        assertEquals("\u1002\u102B", typeAutoSequence("\u1002\u102C"))
+        assertEquals("\u1004\u102B", typeAutoSequence("\u1004\u102C"))
+        assertEquals("\u1012\u102B", typeAutoSequence("\u1012\u102C"))
+        assertEquals("\u1015\u102B", typeAutoSequence("\u1015\u102C"))
+        assertEquals("\u101D\u102B", typeAutoSequence("\u101D\u102C"))
+
+        // Tall-AA consonants combined with Vowel E (both Visual and Phonetic): ပေါ, ခေါ, ငေါ, ဒေါ်, ဝေါ
+        assertEquals("\u1015\u1031\u102B", typeAutoSequence("\u1031\u1015\u102C"))
+        assertEquals("\u1015\u1031\u102B", typeAutoSequence("\u1015\u1031\u102C"))
+        assertEquals("\u1001\u1031\u102B\u103A", typeAutoSequence("\u1031\u1001\u102C\u103A"))
+        assertEquals("\u1012\u1031\u102B\u103A", typeAutoSequence("\u1031\u1012\u102C\u103A"))
+        assertEquals("\u1019\u1001\u1031\u102B\u103A", typeAutoSequence("\u1019\u1031\u1001\u102C\u103A"))
+        assertEquals("\u1021\u1015\u1031\u102B\u103A", typeAutoSequence("\u1021\u1031\u1015\u102C\u103A"))
+
+        // Medials attached to tall-AA consonants switch cleanly to Round AA (ာ, U+102C)
+        assertEquals("\u1015\u103C\u102C", typeAutoSequence("\u103C\u1015\u102B"))          // ပြာ
+        assertEquals("\u1015\u103C\u1031\u102C", typeAutoSequence("\u1015\u1031\u103C\u102B")) // ပြော (out-of-order phonetic)
+        assertEquals("\u1015\u103B\u102C\u1038", typeAutoSequence("\u1015\u103B\u102B\u1038")) // ပျား
+        assertEquals("\u1015\u103D\u102C\u1038", typeAutoSequence("\u1015\u103D\u102B\u1038")) // ပွား
+        assertEquals("\u1001\u103D\u102C", typeAutoSequence("\u1001\u103D\u102B"))          // ခွာ
+        assertEquals("\u1004\u103E\u102C\u1038", typeAutoSequence("\u1004\u103E\u102B\u1038")) // ငှား
+
+        // Out-of-order medial typed after AA still converts Tall AA -> Round AA: ပ+ာ+ျ -> ပျာ
+        assertEquals("\u1015\u103B\u102C", typeAutoSequence("\u1015\u102C\u103B"))
+
+        // Stacked consonants: သဒ္ဒါ (tall ါ) vs ကမ္ဘာ (round ာ)
+        assertEquals("\u101E\u1012\u1039\u1012\u102B", typeAutoSequence("\u101E\u1012\u1039\u1012\u102C"))
+        assertEquals("\u1000\u1019\u1039\u1018\u102C", typeAutoSequence("\u1000\u1019\u1039\u1018\u102B"))
     }
 
     @Test

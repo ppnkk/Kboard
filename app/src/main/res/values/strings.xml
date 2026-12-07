@@ -46,11 +46,11 @@
     <string name="tip_reorder_title">Auto Order Correction (Visual &amp; Phonetic)</string>
     <string name="tip_reorder_desc">Type in Visual order (ေ + က → ကေ, ြ + မ → မြ) or Phonetic order (က + ေ → ကေ, မ + ြ → မြ) — Kboard automatically corrects word order. Turn it on or off anytime in Customize.</string>
     <string name="tip_longpress_title">Long-Press, Double-Tap &amp; Spacebar Cursor</string>
-    <string name="tip_longpress_desc">Hold or double-tap any Myanmar key to type its top-right shifted character (like တ→ဝ, ေ→ဗ, ါ→ွ), or swipe left/right on the Spacebar to move the cursor smoothly.</string>
+    <string name="tip_longpress_desc">Hold or double-tap any Myanmar key to type its top-right shifted character (like တ→ဝ, ေ→ဗ, ာ→ွ, ၊→။), or swipe left/right on the Spacebar to move the cursor smoothly.</string>
     <string name="tip_patsint_title">Subjoined Consonants (ပါဌ်ဆင့်)</string>
-    <string name="tip_patsint_desc">Tap ္ directly on the main home row (no Shift needed) to stack the next consonant seamlessly.</string>
-    <string name="privacy_badge_title">100% Offline · No Network Access</string>
-    <string name="privacy_badge_desc">Kboard requests no internet, storage, or personal permissions, contains no ads or trackers, and never leaves your device.</string>
+    <string name="tip_patsint_desc">Tap ္ directly on the main keyboard (no Shift needed) to stack the next consonant seamlessly.</string>
+    <string name="privacy_badge_title">Zero Permissions · 100% Offline</string>
+    <string name="privacy_badge_desc">Kboard requires zero Android permissions—no internet, no microphone, no storage, and no ads or trackers. Everything stays strictly on your device.</string>
 
     <!-- Settings -->
     <string name="settings_title">Customize Keyboard</string>
@@ -79,7 +79,7 @@
     <string name="typing_style_visual">Visual (ေ+က)</string>
     <string name="typing_style_logical">Phonetic (က+ေ)</string>
     <string name="setting_secondary_gesture_title">Secondary Key Action</string>
-    <string name="setting_secondary_gesture_desc">Choose how to type top-right shifted characters (e.g. တ→ဝ, ေ→ဗ, ါ→ွ)</string>
+    <string name="setting_secondary_gesture_desc">Choose how to type top-right shifted characters (e.g. တ→ဝ, ေ→ဗ, ာ→ွ, ၊→။)</string>
     <string name="secondary_gesture_long_press">Long-Press</string>
     <string name="secondary_gesture_double_tap">Double-Tap</string>
     <string name="secondary_gesture_both">Both</string>
@@ -100,6 +100,10 @@
     <string name="key_height_compact">Compact</string>
     <string name="key_height_standard">Standard</string>
     <string name="key_height_tall">Tall</string>
+    <string name="setting_key_font_size">Key Font Size</string>
+    <string name="key_font_size_small">Small</string>
+    <string name="key_font_size_medium">Medium</string>
+    <string name="key_font_size_big">Big</string>
     <string name="setting_default_lang">Default Language</string>
     <string name="setting_split_wide_title">Split Layout on Tablets &amp; Foldables</string>
     <string name="setting_split_wide_desc">Split keys into ergonomic left and right thumb halves on wide screens</string>
@@ -143,14 +147,14 @@
     <string name="guide_section_typing">Myanmar Unicode Typing</string>
     <string name="guide_auto_order_title">Auto Order Correction (Visual + Phonetic)</string>
     <string name="guide_auto_order_desc">Type naturally in Visual order (ေ or ြ before the consonant) or Phonetic order (consonant first), or even mix both in the same sentence. Kboard automatically fixes Unicode mark order and common Myanmar words. You can turn this on or off anytime in Settings.</string>
-    <string name="guide_auto_order_example">Visual: ေ+က → ကေ, ြ+မ → မြ  |  Phonetic: က+ေ → ကေ, မ+ြ → မြ  |  ဥ+ီ → ဦ</string>
+    <string name="guide_auto_order_example">Visual: ေ+က → ကေ, ြ+မ → မြ  |  Smart ာ/ါ: တ+ာ → တာ, ပ+ာ → ပါ  |  ဥ+ီ → ဦ</string>
     <string name="guide_manual_order_title">Manual Typing Order</string>
     <string name="guide_manual_order_desc">When Auto Order Correction is turned off, choose either fixed Visual (ေ+က) order or fixed Phonetic (က+ေ) order for strict manual control.</string>
     <string name="guide_patsint_title">Subjoined Consonants (ပါဌ်ဆင့်)</string>
-    <string name="guide_patsint_desc">Tap the dedicated ္ key directly on the main home row (no Shift required), then tap the next consonant to stack it cleanly.</string>
+    <string name="guide_patsint_desc">Tap the dedicated ္ key directly on the main keyboard (no Shift required), then tap the next consonant to stack it cleanly.</string>
     <string name="guide_patsint_example">မ + ္ + မ → မ္မ  |  ေ + က + ္ + က → က္ကေ</string>
     <string name="guide_suggestions_title">Offline Word Suggestions</string>
-    <string name="guide_suggestions_desc">View fast, 100% offline Myanmar and English word completions on the suggestion bar above the keyboard. Tap any chip to insert it immediately, or disable suggestions in Settings.</string>
+    <string name="guide_suggestions_desc">View fast, 100% offline Myanmar and English word completions above the keyboard. Turn suggestions off in Settings to hide the top bar completely for a compact keyboard.</string>
 
     <string name="guide_section_gestures">Keys, Gestures &amp; Emojis</string>
     <string name="guide_spacebar_cursor_title">Spacebar Cursor Control</string>
@@ -158,7 +162,7 @@
     <string name="guide_spacebar_cursor_example">◀ Swipe Spacebar Left / Right ▶</string>
     <string name="guide_longpress_title">Long-Press &amp; Double-Tap Secondary Keys</string>
     <string name="guide_longpress_desc">Hold or quickly double-tap a Myanmar key to type the smaller shifted character shown in its top-right corner without tapping Shift. Choose Long-Press, Double-Tap, or Both in Settings.</string>
-    <string name="guide_longpress_example">Hold / Double-Tap: တ → ဝ  |  ေ → ဗ  |  ါ → ွ  |  ္ → သြော်</string>
+    <string name="guide_longpress_example">Hold / Double-Tap: တ → ဝ  |  ာ → ွ  |  ၊ → ။  |  ္ → သြော်</string>
     <string name="guide_emoji_title">Built-in Offline Emoji Picker</string>
     <string name="guide_emoji_desc">Tap the smiley key on the bottom row to browse Recently Used emojis and 6 categories (Smileys, Gestures, Hearts, Food, Nature, Travel)—100% offline. Tap ကခ / ABC to return to letters.</string>
     <string name="guide_lang_switch_title">Language Switch &amp; Symbols</string>
@@ -175,14 +179,14 @@
     <string name="guide_number_hints_desc">Turn on the top ၁–၀ / 1–0 number row for fast digit entry, and show or hide subtle corner hints for long-press characters.</string>
     <string name="guide_haptics_title">Haptic Feedback &amp; Intensity</string>
     <string name="guide_haptics_desc">Enable or disable tactile keypress vibration and fine-tune its strength between Subtle, Balanced, and Crisp.</string>
-    <string name="guide_height_default_title">Key Height &amp; Default Language</string>
-    <string name="guide_height_default_desc">Choose Compact, Standard, or Tall key height for comfortable typing, and pick whether the keyboard starts in Myanmar or English by default.</string>
+    <string name="guide_height_default_title">Key Height, Font Size &amp; Default Language</string>
+    <string name="guide_height_default_desc">Choose Compact, Standard, or Tall key height, adjust key font size between Small, Medium, and Big, and pick whether the keyboard starts in Myanmar or English by default.</string>
     <string name="guide_split_layout_title">Split Layout for Tablets &amp; Foldables</string>
     <string name="guide_split_layout_desc">On wide screens, Kboard automatically splits into ergonomic left and right thumb halves. Toggle this in Settings or use the quick split icon on the top keyboard bar.</string>
 
     <string name="guide_section_setup_privacy">Studio, Setup &amp; Privacy</string>
     <string name="guide_setup_studio_title">Typing Studio &amp; System Setup</string>
     <string name="guide_setup_studio_desc">Use the Setup tab to enable Kboard in Android Settings and select it as your active keyboard. Use Typing Studio to practice with the Built-in Pad or test the live System IME, check syllable counts, and copy text with one tap.</string>
-    <string name="guide_privacy_offline_title">100% Offline, Free &amp; Private</string>
-    <string name="guide_privacy_offline_desc">Kboard requires no internet, storage, or personal permissions, shows zero ads or trackers, and keeps everything strictly on your device. Optional KPay support is available in Settings.</string>
+    <string name="guide_privacy_offline_title">Zero Permissions, 100% Offline &amp; Free</string>
+    <string name="guide_privacy_offline_desc">Kboard requires zero Android permissions, shows no ads or trackers, and works 100% offline on your phone. Optional KPay support is available in Settings.</string>
 </resources>

@@ -2,19 +2,20 @@ package com.example.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
+import android.os.UserManager
 import com.example.keyboard.EmojiCatalog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Lightweight, synchronous-read preference store backed by SharedPreferences.
- * Keeps zero-latency startup in InputMethodService while syncing live with the Settings UI.
+ * Lightweight, synchronous-read preference store backed by Device-Protected SharedPreferences.
+ * Keeps zero-latency startup in directBootAware InputMethodService across normal and private profiles.
  */
 class KeyboardSettingsRepository private constructor(context: Context) {
 
-    private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = resolveDeviceProtectedPrefs(context)
 
     private val _settings = MutableStateFlow(readSettings())
     val settings: StateFlow<KeyboardSettings> = _settings.asStateFlow()
@@ -69,6 +70,7 @@ class KeyboardSettingsRepository private constructor(context: Context) {
         hapticFeedback = prefs.getBoolean(KEY_HAPTIC, true),
         hapticStrength = HapticStrength.fromId(prefs.getString(KEY_HAPTIC_STRENGTH, HapticStrength.SUBTLE.id)),
         keyHeight = KeyHeightOption.fromId(prefs.getString(KEY_HEIGHT, KeyHeightOption.STANDARD.id)),
+        keyFontSize = KeyFontSizeOption.fromId(prefs.getString(KEY_FONT_SIZE, KeyFontSizeOption.MEDIUM.id)),
         defaultLanguage = KeyboardLanguage.fromId(prefs.getString(KEY_DEFAULT_LANG, KeyboardLanguage.MYANMAR.id)),
         splitOnWideScreens = prefs.getBoolean(KEY_SPLIT_WIDE, true)
     )
@@ -117,6 +119,10 @@ class KeyboardSettingsRepository private constructor(context: Context) {
         prefs.edit().putString(KEY_HEIGHT, option.id).apply()
     }
 
+    fun setKeyFontSize(option: KeyFontSizeOption) {
+        prefs.edit().putString(KEY_FONT_SIZE, option.id).apply()
+    }
+
     fun setDefaultLanguage(language: KeyboardLanguage) {
         prefs.edit().putString(KEY_DEFAULT_LANG, language.id).apply()
     }
@@ -138,6 +144,7 @@ class KeyboardSettingsRepository private constructor(context: Context) {
         private const val KEY_HAPTIC = "haptic"
         private const val KEY_HAPTIC_STRENGTH = "haptic_strength"
         private const val KEY_HEIGHT = "key_height"
+        private const val KEY_FONT_SIZE = "key_font_size"
         private const val KEY_DEFAULT_LANG = "default_lang"
         private const val KEY_SPLIT_WIDE = "split_wide"
         private const val KEY_RECENT_EMOJIS = "recent_emojis"
@@ -151,5 +158,21 @@ class KeyboardSettingsRepository private constructor(context: Context) {
             instance ?: synchronized(this) {
                 instance ?: KeyboardSettingsRepository(context).also { instance = it }
             }
+
+        private fun resolveDeviceProtectedPrefs(context: Context): SharedPreferences {
+            val appContext = context.applicationContext ?: context
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                val deviceContext = appContext.createDeviceProtectedStorageContext()
+                val existingDevicePrefs = deviceContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val userManager = appContext.getSystemService(UserManager::class.java)
+                if (userManager?.isUserUnlocked == true && existingDevicePrefs.all.isEmpty()) {
+                    runCatching {
+                        deviceContext.moveSharedPreferencesFrom(appContext, PREFS_NAME)
+                    }
+                }
+                return deviceContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            }
+            return appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }
     }
 }

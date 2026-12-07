@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.R
+import com.example.data.KeyFontSizeOption
 import com.example.data.KeyboardSettings
 import com.example.data.SecondaryKeyGesture
 import com.example.keyboard.EmojiCatalog
@@ -268,6 +269,8 @@ fun MyanmarKeyboardView(
                 .widthIn(max = metrics.maxBoardWidth)
                 .align(Alignment.Center)
         ) {
+            val showTopStrip = settings.showSuggestions
+
             if (showEmojiPicker) {
                 val baseRow = resolveRowHeight(
                     isNumberStripRow = false,
@@ -285,21 +288,18 @@ fun MyanmarKeyboardView(
                 } else {
                     0.dp
                 }
-                val showTopStrip = settings.showSuggestions ||
-                    onOpenSettings != null ||
-                    (metrics.isWideDevice && onToggleSplitWide != null)
                 val topStripHeight = if (showTopStrip) {
                     if (isCompactHeight) 36.dp else 44.dp
                 } else {
                     if (isCompactHeight) 3.dp else 6.dp
                 }
-                val matchedPanelHeight = (topStripHeight + (baseRow * 4) + (metrics.rowVerticalGap * 3) + numRowExtra + 8.dp)
+                val emojiPanelHeight = (topStripHeight + (baseRow * 4) + (metrics.rowVerticalGap * 3) + numRowExtra + 8.dp)
                     .coerceIn(190.dp, 360.dp)
 
                 EmojiPickerPanel(
                     recentEmojis = recentEmojis,
                     isMyanmarMode = mode.isMyanmar,
-                    totalHeight = matchedPanelHeight,
+                    totalHeight = emojiPanelHeight,
                     isWideDevice = metrics.isWideDevice,
                     isCompactHeight = isCompactHeight,
                     palette = palette,
@@ -314,12 +314,9 @@ fun MyanmarKeyboardView(
                     onCloseEmoji = { showEmojiPicker = false }
                 )
             } else {
-                val showTopStrip = settings.showSuggestions ||
-                    onOpenSettings != null ||
-                    (metrics.isWideDevice && onToggleSplitWide != null)
                 if (showTopStrip) {
                     TopKeyboardStrip(
-                        suggestions = if (settings.showSuggestions) suggestions else emptyList(),
+                        suggestions = suggestions,
                         isMyanmar = mode.isMyanmar,
                         isWideDevice = metrics.isWideDevice,
                         isSplitEnabled = settings.splitOnWideScreens,
@@ -329,12 +326,6 @@ fun MyanmarKeyboardView(
                             doubleTapResetSeq += 1L
                             triggerHaptic(KeyHapticStyle.KEY_TAP)
                             onSuggestionClick(word)
-                        },
-                        onOpenSettings = onOpenSettings?.let { open ->
-                            {
-                                triggerHaptic(KeyHapticStyle.MODIFIER_TAP)
-                                open()
-                            }
                         },
                         onToggleSplit = onToggleSplitWide?.let { toggle ->
                             {
@@ -355,6 +346,7 @@ fun MyanmarKeyboardView(
                     secondaryKeyGesture = settings.secondaryKeyGesture,
                     doubleTapResetSeq = doubleTapResetSeq,
                     baseRowHeight = settings.keyHeight.rowHeight,
+                    keyFontSize = settings.keyFontSize,
                     enterAction = enterAction,
                     palette = palette,
                     metrics = metrics,
@@ -366,6 +358,13 @@ fun MyanmarKeyboardView(
                         doubleTapResetSeq += 1L
                         activePreview = null
                         showEmojiPicker = true
+                    },
+                    onOpenSettings = onOpenSettings?.let { open ->
+                        {
+                            doubleTapResetSeq += 1L
+                            activePreview = null
+                            open()
+                        }
                     },
                     onMoveCursor = { delta ->
                         doubleTapResetSeq += 1L
@@ -466,6 +465,7 @@ private fun KeyRowsGrid(
     secondaryKeyGesture: SecondaryKeyGesture,
     doubleTapResetSeq: Long,
     baseRowHeight: Dp,
+    keyFontSize: KeyFontSizeOption,
     enterAction: KeyboardEnterAction,
     palette: KeyboardPalette,
     metrics: KeyboardMetrics,
@@ -474,6 +474,7 @@ private fun KeyRowsGrid(
     triggerHaptic: (KeyHapticStyle) -> Unit,
     onModeChange: (KeyboardMode, Boolean) -> Unit,
     onOpenEmoji: () -> Unit,
+    onOpenSettings: (() -> Unit)?,
     onMoveCursor: (Int) -> Unit,
     onCommitText: (String) -> Unit,
     onReplaceLastCommit: (String) -> Unit,
@@ -499,6 +500,7 @@ private fun KeyRowsGrid(
         mode,
         showNumberRow,
         baseRowHeight,
+        keyFontSize,
         metrics,
         isCompactHeight,
         density.density,
@@ -509,6 +511,7 @@ private fun KeyRowsGrid(
             mode = mode,
             showNumberRow = showNumberRow,
             baseRowHeight = baseRowHeight,
+            keyFontSize = keyFontSize,
             metrics = metrics,
             isCompactHeight = isCompactHeight,
             textMeasurer = textMeasurer,
@@ -581,6 +584,7 @@ private fun KeyRowsGrid(
                                 isNarrowPhone = metrics.isNarrowPhone,
                                 isWideDevice = metrics.isWideDevice,
                                 cornerRadius = if (isNumberStripRow) 4.dp else metrics.keyCornerRadius,
+                                keyFontSize = keyFontSize,
                                 fittedCharStyle = fittedTextStyle,
                                 rootBounds = rootBounds,
                                 onShowPreview = onShowPreview,
@@ -598,8 +602,8 @@ private fun KeyRowsGrid(
                                     val altOutput = keySpec.longPressOutput
                                     val canDoubleTap = keySpec.actionType == KeyActionType.CHARACTER &&
                                         secondaryKeyGesture.allowsDoubleTap &&
-                                        mode.isMyanmar &&
-                                        altOutput != null
+                                        altOutput != null &&
+                                        (mode.isMyanmar || keySpec.output == "." || keySpec.output == ",")
                                     val now = System.currentTimeMillis()
                                     if (canDoubleTap &&
                                         lastCharTapToken == keyToken &&
@@ -633,6 +637,7 @@ private fun KeyRowsGrid(
                                             onUpdateShiftTapMs = { lastShiftTapMs = it },
                                             onModeChange = onModeChange,
                                             onOpenEmoji = onOpenEmoji,
+                                            onOpenSettings = onOpenSettings,
                                             onCommitText = onCommitText,
                                             onBackspace = onBackspace,
                                             onEnter = onEnter
@@ -717,6 +722,7 @@ private fun computeRowFittedStyles(
     mode: KeyboardMode,
     showNumberRow: Boolean,
     baseRowHeight: Dp,
+    keyFontSize: KeyFontSizeOption,
     metrics: KeyboardMetrics,
     isCompactHeight: Boolean,
     textMeasurer: TextMeasurer,
@@ -815,7 +821,8 @@ private fun computeRowFittedStyles(
                 val oneSpPx = 1f.sp.toPx().coerceAtLeast(0.5f)
                 (safeInkHeightPx / (oneSpPx * visibleInkHeightRatio)).coerceAtLeast(minSp)
             }
-            var candidateSp = minOf(targetSp, maxSpForHeight)
+            val maxAllowedSp = minOf(targetSp * 1.06f, maxSpForHeight)
+            var candidateSp = (maxAllowedSp * keyFontSize.charScale).coerceAtLeast(minSp)
             var style = styleFor(candidateSp)
             var layout = textMeasurer.measure(
                 text = spec.label,
@@ -897,6 +904,7 @@ private fun handleKeyTap(
     onUpdateShiftTapMs: (Long) -> Unit,
     onModeChange: (KeyboardMode, Boolean) -> Unit,
     onOpenEmoji: () -> Unit,
+    onOpenSettings: (() -> Unit)?,
     onCommitText: (String) -> Unit,
     onBackspace: () -> Unit,
     onEnter: () -> Unit
@@ -918,6 +926,7 @@ private fun handleKeyTap(
         KeyActionType.BACKSPACE -> onBackspace()
         KeyActionType.ENTER -> onEnter()
         KeyActionType.EMOJI -> onOpenEmoji()
+        KeyActionType.SETTINGS -> onOpenSettings?.invoke()
 
         KeyActionType.SHIFT -> {
             val now = System.currentTimeMillis()
@@ -983,7 +992,6 @@ private fun TopKeyboardStrip(
     isCompactHeight: Boolean,
     palette: KeyboardPalette,
     onSuggestionClick: (String) -> Unit,
-    onOpenSettings: (() -> Unit)?,
     onToggleSplit: (() -> Unit)?
 ) {
     Row(
@@ -1050,22 +1058,6 @@ private fun TopKeyboardStrip(
                 )
             }
         }
-
-        if (onOpenSettings != null) {
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier
-                    .size(36.dp)
-                    .testTag("keyboard_open_settings_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Settings,
-                    contentDescription = stringResource(R.string.cd_key_settings),
-                    tint = palette.suggestionText,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
     }
 }
 
@@ -1084,6 +1076,7 @@ private fun KeyCap(
     isNarrowPhone: Boolean,
     isWideDevice: Boolean,
     cornerRadius: Dp,
+    keyFontSize: KeyFontSizeOption,
     fittedCharStyle: TextStyle?,
     rootBounds: LayoutBoundsHolder,
     onShowPreview: (token: String, label: String, centerX: Float, keyTopY: Float) -> Unit,
@@ -1151,6 +1144,7 @@ private fun KeyCap(
         KeyActionType.SWITCH_LANGUAGE -> stringResource(R.string.cd_key_language)
         KeyActionType.MODE_SYMBOLS -> stringResource(R.string.cd_key_symbols)
         KeyActionType.EMOJI -> stringResource(R.string.cd_key_emoji)
+        KeyActionType.SETTINGS -> stringResource(R.string.cd_key_settings)
         KeyActionType.CHARACTER -> keySpec.label
     }
 
@@ -1162,6 +1156,7 @@ private fun KeyCap(
         KeyActionType.SWITCH_LANGUAGE -> "key_language"
         KeyActionType.MODE_SYMBOLS -> "key_symbols"
         KeyActionType.EMOJI -> "key_emoji"
+        KeyActionType.SETTINGS -> "key_settings"
         KeyActionType.CHARACTER -> "key_char_${keySpec.label}"
     }
 
@@ -1328,13 +1323,14 @@ private fun KeyCap(
         if (hasTopHint) {
             val hintLabel = keySpec.longPressLabel.orEmpty()
             val isLongHint = hintLabel.length > 2
-            val hintSize: TextUnit = when {
-                isLongHint -> if (isWideDevice) 7.5.sp else 6.sp
-                isWideDevice -> 10.sp
-                isNarrowPhone -> 7.5.sp
-                isDenseRow -> 8.5.sp
-                else -> 9.sp
+            val baseHintSp = when {
+                isLongHint -> if (isWideDevice) 7.5f else 6f
+                isWideDevice -> 10f
+                isNarrowPhone -> 7.5f
+                isDenseRow -> 8.5f
+                else -> 9f
             }
+            val hintSize: TextUnit = (baseHintSp * keyFontSize.labelScale).coerceIn(5.5f, 11f).sp
             Text(
                 text = hintLabel,
                 color = palette.keyHintText.copy(alpha = 0.76f),
@@ -1418,12 +1414,14 @@ private fun KeyCap(
                     )
                     if (!isNarrowPhone) {
                         Spacer(modifier = Modifier.width(2.dp))
+                        val langSp = ((if (isWideDevice) 13.5f else 12.5f) * keyFontSize.labelScale)
+                            .coerceIn(10.5f, 14.5f)
                         Text(
                             text = keySpec.label,
                             color = fgColor,
                             style = TextStyle(
                                 fontFamily = if (keySpec.label == "မြန်") MyanmarFontFamily else PlusJakartaFontFamily,
-                                fontSize = if (isWideDevice) 13.5.sp else 12.5.sp,
+                                fontSize = langSp.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false)
                             ),
@@ -1442,18 +1440,29 @@ private fun KeyCap(
                 )
             }
 
+            KeyActionType.SETTINGS -> {
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = null,
+                    tint = fgColor,
+                    modifier = Modifier.size(if (isWideDevice) 22.dp else 19.dp)
+                )
+            }
+
             KeyActionType.SPACE -> {
                 val spaceLabel = if (isSpaceCursorSwiping) {
                     stringResource(R.string.space_cursor_hint)
                 } else {
                     keySpec.label
                 }
+                val spaceSp = ((if (isWideDevice) 16.5f else 15.5f) * keyFontSize.labelScale)
+                    .coerceIn(13f, 18f)
                 Text(
                     text = spaceLabel,
                     color = palette.keyText.copy(alpha = 0.85f),
                     style = TextStyle(
                         fontFamily = if (mode.isMyanmar && !isSpaceCursorSwiping) MyanmarFontFamily else PlusJakartaFontFamily,
-                        fontSize = if (isWideDevice) 16.5.sp else 15.5.sp,
+                        fontSize = spaceSp.sp,
                         fontWeight = FontWeight.Medium,
                         platformStyle = PlatformTextStyle(includeFontPadding = false)
                     ),
@@ -1462,16 +1471,18 @@ private fun KeyCap(
             }
 
             KeyActionType.MODE_SYMBOLS -> {
+                val baseSymSp = when {
+                    isWideDevice -> 17f
+                    isNarrowPhone -> 13.5f
+                    else -> 16f
+                }
+                val symSp = (baseSymSp * keyFontSize.labelScale).coerceIn(11.5f, 18f)
                 Text(
                     text = keySpec.label,
                     color = fgColor,
                     style = TextStyle(
                         fontFamily = if (mode.isMyanmar) MyanmarFontFamily else PlusJakartaFontFamily,
-                        fontSize = when {
-                            isWideDevice -> 17.sp
-                            isNarrowPhone -> 13.5.sp
-                            else -> 16.sp
-                        },
+                        fontSize = symSp.sp,
                         fontWeight = FontWeight.SemiBold,
                         platformStyle = PlatformTextStyle(includeFontPadding = false)
                     ),

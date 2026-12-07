@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.AppLanguage
 import com.example.data.HapticStrength
+import com.example.data.KeyFontSizeOption
 import com.example.data.KeyHeightOption
 import com.example.data.KeyboardLanguage
 import com.example.data.KeyboardSettings
@@ -78,6 +79,7 @@ fun SettingsScreen(
     onToggleHaptic: (Boolean) -> Unit,
     onSelectHapticStrength: (HapticStrength) -> Unit,
     onSelectKeyHeight: (KeyHeightOption) -> Unit,
+    onSelectKeyFontSize: (KeyFontSizeOption) -> Unit,
     onSelectDefaultLanguage: (KeyboardLanguage) -> Unit,
     onToggleSplitWide: (Boolean) -> Unit,
     onCopiedMessage: (String) -> Unit,
@@ -510,6 +512,63 @@ fun SettingsScreen(
                             }
 
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.setting_key_font_size),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    val previewSp = (22f * settings.keyFontSize.charScale).sp
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        border = BorderStroke(
+                                            width = 0.75.dp,
+                                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                        )
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(width = 56.dp, height = 34.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "က A",
+                                                fontFamily = MyanmarFontFamily,
+                                                fontSize = previewSp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                                SingleChoiceSegmentedButtonRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("key_font_size_selector")
+                                ) {
+                                    KeyFontSizeOption.entries.forEachIndexed { idx, option ->
+                                        SegmentedButton(
+                                            selected = settings.keyFontSize == option,
+                                            onClick = { onSelectKeyFontSize(option) },
+                                            shape = SegmentedButtonDefaults.itemShape(
+                                                index = idx,
+                                                count = KeyFontSizeOption.entries.size
+                                            ),
+                                            modifier = Modifier.testTag("font_size_${option.id}")
+                                        ) {
+                                            Text(localizedKeyFontSizeLabel(option))
+                                        }
+                                    }
+                                }
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     text = stringResource(R.string.setting_default_lang),
                                     style = MaterialTheme.typography.titleSmall,
@@ -934,6 +993,13 @@ private fun localizedKeyHeightLabel(option: KeyHeightOption): String = when (opt
     KeyHeightOption.COMPACT -> stringResource(R.string.key_height_compact)
     KeyHeightOption.STANDARD -> stringResource(R.string.key_height_standard)
     KeyHeightOption.TALL -> stringResource(R.string.key_height_tall)
+}
+
+@Composable
+private fun localizedKeyFontSizeLabel(option: KeyFontSizeOption): String = when (option) {
+    KeyFontSizeOption.SMALL -> stringResource(R.string.key_font_size_small)
+    KeyFontSizeOption.MEDIUM -> stringResource(R.string.key_font_size_medium)
+    KeyFontSizeOption.BIG -> stringResource(R.string.key_font_size_big)
 }
 
 @Composable

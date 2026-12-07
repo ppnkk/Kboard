@@ -75,6 +75,22 @@ enum class KeyHeightOption(
     }
 }
 
+enum class KeyFontSizeOption(
+    val id: String,
+    val label: String,
+    val charScale: Float,
+    val labelScale: Float
+) {
+    SMALL(id = "small", label = "Small", charScale = 0.72f, labelScale = 0.88f),
+    MEDIUM(id = "medium", label = "Medium", charScale = 0.86f, labelScale = 0.96f),
+    BIG(id = "big", label = "Big", charScale = 1.00f, labelScale = 1.05f);
+
+    companion object {
+        fun fromId(id: String?): KeyFontSizeOption =
+            entries.firstOrNull { it.id == id } ?: MEDIUM
+    }
+}
+
 enum class KeyboardLanguage(val id: String, val label: String) {
     MYANMAR("my", "မြန်မာ"),
     ENGLISH("en", "English");
@@ -162,6 +178,7 @@ data class KeyboardSettings(
     val hapticFeedback: Boolean = true,
     val hapticStrength: HapticStrength = HapticStrength.SUBTLE,
     val keyHeight: KeyHeightOption = KeyHeightOption.STANDARD,
+    val keyFontSize: KeyFontSizeOption = KeyFontSizeOption.MEDIUM,
     val defaultLanguage: KeyboardLanguage = KeyboardLanguage.MYANMAR,
     val splitOnWideScreens: Boolean = true
 )

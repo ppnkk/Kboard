@@ -28,7 +28,8 @@ enum class KeyActionType {
     ENTER,
     MODE_SYMBOLS,
     SWITCH_LANGUAGE,
-    EMOJI
+    EMOJI,
+    SETTINGS
 }
 
 @Immutable

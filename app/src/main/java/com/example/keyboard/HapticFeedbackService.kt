@@ -3,10 +3,6 @@ package com.example.keyboard
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
-import android.os.VibrationAttributes
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
 import android.view.View
 import com.example.data.HapticStrength
@@ -24,58 +20,18 @@ data class HapticPulse(
 )
 
 /**
- * Hardware-backed haptic feedback service for MyanKey.
+ * Zero-permission tactile haptic feedback service for Kboard.
  *
- * Safeguards against runaway or continuous vibration on all Android OEMs:
- * - Strict minimum debounce interval between pulses.
- * - Uses VibrationAttributes.USAGE_TOUCH on API 33+ and strictly bounded one-shot pulses.
- * - Cancels any in-flight pulse before triggering a new one, and exposes [cancel] for lifecycle cleanup.
+ * Uses Android's View-level [View.performHapticFeedback] API which requires no VIBRATE
+ * permission and respects the user's system touch feedback settings.
  */
-class HapticFeedbackService private constructor(context: Context) {
-
-    private val appContext: Context = context.applicationContext
+class HapticFeedbackService private constructor() {
 
     @Volatile
     private var lastTriggerElapsedMs: Long = 0L
 
-    private val vibrator: Vibrator? by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val manager = appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-            manager?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        }
-    }
-
-    val hasHardwareVibrator: Boolean by lazy {
-        vibrator?.hasVibrator() == true
-    }
-
-    private val hasAmplitudeControl: Boolean by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator?.hasAmplitudeControl() == true
-        } else {
-            false
-        }
-    }
-
-    private val touchAttributes: VibrationAttributes? by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            VibrationAttributes.Builder()
-                .setUsage(VibrationAttributes.USAGE_TOUCH)
-                .build()
-        } else {
-            null
-        }
-    }
-
     fun cancel() {
-        try {
-            vibrator?.cancel()
-        } catch (_: SecurityException) {
-            // Ignore if vibrator permission is unavailable
-        }
+        // View-level one-shot haptics are system-managed and never stay stuck.
     }
 
     fun trigger(
@@ -84,9 +40,8 @@ class HapticFeedbackService private constructor(context: Context) {
         strength: HapticStrength,
         fallbackView: View? = null
     ) {
-        if (!enabled) {
-            return
-        }
+        if (!enabled) return
+        val targetView = fallbackView ?: return
 
         val now = SystemClock.elapsedRealtime()
         if (now - lastTriggerElapsedMs < MIN_PULSE_INTERVAL_MS) {
@@ -94,53 +49,12 @@ class HapticFeedbackService private constructor(context: Context) {
         }
         lastTriggerElapsedMs = now
 
-        val motor = vibrator
-        if (motor == null || !hasHardwareVibrator) {
-            performViewFallback(fallbackView, style)
-            return
-        }
-
-        val pulse = resolvePulse(style, strength)
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val amplitude = if (hasAmplitudeControl) {
-                    pulse.amplitude.coerceIn(1, 255)
-                } else {
-                    VibrationEffect.DEFAULT_AMPLITUDE
-                }
-                val effect = VibrationEffect.createOneShot(pulse.durationMs, amplitude)
-                val attrs = touchAttributes
-                if (attrs != null) {
-                    motor.vibrate(effect, attrs)
-                } else {
-                    motor.vibrate(effect)
-                }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val amplitude = if (hasAmplitudeControl) {
-                    pulse.amplitude.coerceIn(1, 255)
-                } else {
-                    VibrationEffect.DEFAULT_AMPLITUDE
-                }
-                val effect = VibrationEffect.createOneShot(pulse.durationMs, amplitude)
-                motor.vibrate(effect)
-            } else {
-                @Suppress("DEPRECATION")
-                motor.vibrate(pulse.durationMs)
-            }
-        } catch (_: SecurityException) {
-            performViewFallback(fallbackView, style)
-        }
-    }
-
-    private fun performViewFallback(view: View?, style: KeyHapticStyle) {
-        view ?: return
-        val constant = when (style) {
-            KeyHapticStyle.LONG_PRESS -> HapticFeedbackConstants.LONG_PRESS
-            KeyHapticStyle.KEY_TAP,
-            KeyHapticStyle.MODIFIER_TAP,
-            KeyHapticStyle.DELETE_REPEAT -> HapticFeedbackConstants.KEYBOARD_TAP
-        }
-        view.performHapticFeedback(constant)
+        val feedbackConstant = resolveViewFeedbackConstant(style, strength)
+        @Suppress("DEPRECATION")
+        targetView.performHapticFeedback(
+            feedbackConstant,
+            HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
+        )
     }
 
     companion object {
@@ -149,10 +63,32 @@ class HapticFeedbackService private constructor(context: Context) {
         @Volatile
         private var instance: HapticFeedbackService? = null
 
+        @Suppress("UNUSED_PARAMETER")
         fun getInstance(context: Context): HapticFeedbackService =
             instance ?: synchronized(this) {
-                instance ?: HapticFeedbackService(context).also { instance = it }
+                instance ?: HapticFeedbackService().also { instance = it }
             }
+
+        fun resolveViewFeedbackConstant(
+            style: KeyHapticStyle,
+            strength: HapticStrength
+        ): Int = when (style) {
+            KeyHapticStyle.LONG_PRESS -> HapticFeedbackConstants.LONG_PRESS
+            KeyHapticStyle.DELETE_REPEAT -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                    HapticFeedbackConstants.TEXT_HANDLE_MOVE
+                } else {
+                    HapticFeedbackConstants.CLOCK_TICK
+                }
+            }
+
+            KeyHapticStyle.KEY_TAP,
+            KeyHapticStyle.MODIFIER_TAP -> when (strength) {
+                HapticStrength.SUBTLE -> HapticFeedbackConstants.CLOCK_TICK
+                HapticStrength.BALANCED -> HapticFeedbackConstants.KEYBOARD_TAP
+                HapticStrength.CRISP -> HapticFeedbackConstants.VIRTUAL_KEY
+            }
+        }
 
         /**
          * Pure calculation of subtle, strictly bounded vibration duration and amplitude.

@@ -49,6 +49,7 @@ object MyanmarUnicodeEngine {
     private const val LETTER_A = '\u1021'      // အ
     private const val LETTER_KA = '\u1000'     // က
     private const val LETTER_NGA = '\u1004'    // င
+    private const val LETTER_NYA = '\u100A'    // ည
     private const val LETTER_U = '\u1025'      // ဥ
     private const val LETTER_UU = '\u1026'     // ဦ
     private const val VOWEL_II = '\u102E'      // ီ
@@ -75,6 +76,19 @@ object MyanmarUnicodeEngine {
     )
 
     /**
+     * Myanmar consonants that take Tall AA (ါ, U+102B) when no medial (ျ, ြ, ွ, ှ) is present.
+     * All other consonants — and any consonant carrying a medial — take Round AA (ာ, U+102C).
+     */
+    private val CONSONANTS_TAKING_TALL_AA = setOf(
+        '\u1001', // ခ -> ခါ, ခေါ
+        '\u1002', // ဂ -> ဂါ, ဂေါ
+        '\u1004', // င -> ငါ, ငေါ
+        '\u1012', // ဒ -> ဒါ, ဒေါ
+        '\u1015', // ပ -> ပါ, ပေါ
+        '\u101D'  // ဝ -> ဝါ, ဝေါ
+    )
+
+    /**
      * Curated high-frequency Burmese word corrections for visually-typed bare-consonant prefixes
      * whose intermediate codepoints happen to look syntactically valid in phonetic order.
      */
@@ -86,6 +100,8 @@ object MyanmarUnicodeEngine {
         "မြေပါ" to "မပြော",
         "စေန" to "စနေ",
         "ကေန" to "ကနေ",
+        "တေန" to "တနေ",
+        "အဆင်ပေပြာ" to "အဆင်ပြေပါ",
         // Visual မ + ြ + C2 + ... (negation prefix မ followed by medial-Ra verb/adjective)
         "မြဖစ်" to "မဖြစ်",
         "မြပီး" to "မပြီး",
@@ -166,6 +182,13 @@ object MyanmarUnicodeEngine {
                 return handleVisualPrefixInput(textBeforeCursor, ch)
             }
 
+            // 1b. Out-of-order ေ + C1 + ြ followed by non-consonant or a consonant that cannot take ြ
+            //     (e.g. အဆင် + ေ + ပ + ြ + လ + ာ + း -> အဆင်ပြေလား, ေ + ပ + ြ + ာ -> ပြော)
+            val foldedEdit = tryFoldPendingMedialRaOntoPrecedingSyllable(textBeforeCursor, ch)
+            if (foldedEdit != null) {
+                return foldedEdit
+            }
+
             // 2. Consonant typed while a visual prefix (ေ, ြ, ေြ, or ြေ) is pending, OR stacked
             //    after a consonant that already received visual ေ (e.g. ေ + က + ္ + က -> က္ကေ):
             if (isConsonant(ch)) {
@@ -194,29 +217,18 @@ object MyanmarUnicodeEngine {
         }
 
         // 3. Combining mark typed after an attached consonant cluster:
-        //    Normalize marks into canonical Myanmar Unicode order (e.g. ေ + က + ျ -> ကျေ,
-        //    က + ု + ိ -> ကို, က + ့ + ာ -> ကာ့).
-        if (isCombiningMark(ch) && textBeforeCursor.isNotEmpty()) {
-            val clusterStart = findTrailingMarkClusterStart(textBeforeCursor)
-            if (clusterStart >= 0) {
-                val existingMarks = textBeforeCursor.substring(clusterStart)
-                // Prevent duplicate identical mark (except Asat)
-                if (ch in existingMarks && ch != ASAT) {
-                    return TextEdit(deleteBeforeCursor = 0, commitText = "")
-                }
-                val combined = (existingMarks + ch).toCharArray()
-                val sorted = combined.sortedBy { markPriority(it) ?: Int.MAX_VALUE }
-                val normalized = String(sorted.toCharArray())
-                if (normalized != existingMarks + ch) {
-                    return TextEdit(
-                        deleteBeforeCursor = existingMarks.length,
-                        commitText = normalized
-                    )
-                }
-            }
+        //    Auto-select ာ vs ါ and normalize marks into canonical Myanmar Unicode order
+        //    (e.g. တ+ာ -> တာ, ပ+ာ -> ပါ, ေ+က+ျ -> ကျေ, က+ု+ိ -> ကို, က+့+ာ -> ကာ့).
+        val effectiveCh = if (ch == ROUND_AA || ch == TALL_AA) {
+            resolveSmartAaChar(textBeforeCursor)
+        } else {
+            ch
+        }
+        if (isCombiningMark(effectiveCh) && textBeforeCursor.isNotEmpty()) {
+            return normalizeIncomingCombiningMark(textBeforeCursor, effectiveCh)
         }
 
-        return TextEdit(deleteBeforeCursor = 0, commitText = incoming)
+        return TextEdit(deleteBeforeCursor = 0, commitText = effectiveCh.toString())
     }
 
     /**
@@ -258,6 +270,9 @@ object MyanmarUnicodeEngine {
                     TextEdit(deleteBeforeCursor = 0, commitText = VOWEL_E.toString())
                 }
             }
+            if (before.endsWith("$LETTER_NYA$VOWEL_E")) {
+                return TextEdit(deleteBeforeCursor = 0, commitText = "")
+            }
             if (canTrailingSyllableTakeVowelE(before)) {
                 return TextEdit(deleteBeforeCursor = 0, commitText = VOWEL_E.toString())
             }
@@ -281,22 +296,11 @@ object MyanmarUnicodeEngine {
             return handleVisualPrefixInput(before, MEDIAL_RA)
         }
 
-        // 4. Out-of-order phonetic C1 + ေ + \u200B + ြ followed by non-consonant (e.g. ပ+ေ+ြ+ာ -> ပြော,
-        //    ပ+ေ+ြ+း -> ပြေး, ပ+ေ+ြ+space -> ပြေ ): fold ြ back onto C1!
-        if (!isConsonant(ch) &&
-            before.length >= 4 &&
-            before.endsWith("$VOWEL_E$PENDING_MARKER$MEDIAL_RA") &&
-            before[before.length - 4] in CONSONANTS_TAKING_MEDIAL_RA
-        ) {
-            val folded = "$MEDIAL_RA$VOWEL_E"
-            val nextText = before.dropLast(3) + folded
-            val markEdit = if (isCombiningMark(ch)) {
-                normalizeIncomingCombiningMark(nextText, ch)
-            } else {
-                TextEdit(0, ch.toString())
-            }
-            val finalWindow = applyEdit(nextText, markEdit)
-            return diffToTextEdit(before, finalWindow)
+        // 4. Out-of-order C1 + ေ + \u200B + ြ followed by non-consonant OR consonant that cannot take ြ
+        //    (e.g. ပ+ေ+ြ+ာ -> ပြော, ပ+ေ+ြ+း -> ပြေး, အဆင်+ေ+ပ+ြ+လ+ာ+း -> အဆင်ပြေလား): fold ြ onto C1!
+        val foldedEdit = tryFoldPendingMedialRaOntoPrecedingSyllable(before, ch)
+        if (foldedEdit != null) {
+            return foldedEdit
         }
 
         // 5. Strip dangling PENDING_MARKER if user presses space/newline/punctuation after a pending mark
@@ -321,10 +325,13 @@ object MyanmarUnicodeEngine {
                 return TextEdit(deleteBeforeCursor = 2, commitText = "$VIRAMA$ch$VOWEL_E")
             }
 
-            // 6b. Special case: အ + ေ + \u200B + ြ + C -> အ + C + ြ + ေ (e.g. အပြေး, အခြေ)
+            // 6b. Special case: (အ|ည) + ေ + \u200B + ြ + C -> (အ|ည) + C + ြ + ေ (e.g. အပြေး, အခြေ, ညပြေး)
             if (before.length >= 4 &&
-                before.endsWith("$LETTER_A$VOWEL_E$PENDING_MARKER$MEDIAL_RA") &&
-                isWordBoundaryBefore(before, before.length - 4)
+                before.endsWith("$VOWEL_E$PENDING_MARKER$MEDIAL_RA") &&
+                (
+                    before[before.length - 4] == LETTER_NYA ||
+                        (before[before.length - 4] == LETTER_A && isWordBoundaryBefore(before, before.length - 4))
+                    )
             ) {
                 return TextEdit(deleteBeforeCursor = 3, commitText = "$ch$MEDIAL_RA$VOWEL_E")
             }
@@ -342,12 +349,15 @@ object MyanmarUnicodeEngine {
                 )
             }
 
-            // 6d. Unambiguous visual prefix အ + ေ + C (at word boundary) -> အ + C + ေ
-            //     (e.g. အမေ, အဖေ, အနေ, အပေါ်, အကောင်း; while phonetic အေး/အောင် stay intact)
+            // 6d. Unambiguous visual prefix:
+            //     - အ + ေ + C (at word boundary) -> အ + C + ေ (အမေ, အဖေ, အနေ, အပေါ်, အကောင်း; အေး/အောင် intact)
+            //     - ည + ေ + C (anywhere) -> ည + C + ေ (ညနေ, ဒီညနေ, ညဈေး, ညတွေ; ညောင်/ညောင်း intact)
             if (before.length >= 2 &&
-                before[before.length - 2] == LETTER_A &&
                 before[before.length - 1] == VOWEL_E &&
-                isWordBoundaryBefore(before, before.length - 2)
+                (
+                    before[before.length - 2] == LETTER_NYA ||
+                        (before[before.length - 2] == LETTER_A && isWordBoundaryBefore(before, before.length - 2))
+                    )
             ) {
                 return TextEdit(deleteBeforeCursor = 1, commitText = "$ch$VOWEL_E")
             }
@@ -355,22 +365,114 @@ object MyanmarUnicodeEngine {
             return TextEdit(deleteBeforeCursor = 0, commitText = ch.toString())
         }
 
-        // 7. Combining mark typed after an attached consonant cluster: canonical UTN #11 sort
-        if (isCombiningMark(ch) && before.isNotEmpty()) {
-            return normalizeIncomingCombiningMark(before, ch)
+        // 7. Combining mark typed after an attached consonant cluster: smart ာ/ါ + canonical UTN #11 sort
+        if (isCombiningMark(ch)) {
+            val resolvedCh = if (ch == ROUND_AA || ch == TALL_AA) {
+                resolveSmartAaChar(before)
+            } else {
+                ch
+            }
+            return if (before.isNotEmpty()) {
+                normalizeIncomingCombiningMark(before, resolvedCh)
+            } else {
+                TextEdit(deleteBeforeCursor = 0, commitText = resolvedCh.toString())
+            }
         }
 
         return TextEdit(deleteBeforeCursor = 0, commitText = ch.toString())
+    }
+
+    /**
+     * Folds a pending visual Medial Ra (`\u200Bြ`) back onto the preceding `C1 + ေ` syllable
+     * when `C1` validly takes Medial Ra (`{က, ခ, ဂ, င, ပ, ဖ, ဗ, မ, သ}`) and the incoming
+     * character cannot take Medial Ra (e.g. `အဆင် + ေ + ပ + ြ + လ + ာ + း` → `အဆင်ပြေလား`,
+     * `ေ + ပ + ြ + တ + ယ + ်` → `ပြေတယ်`, `ေ + ပ + ြ + ေ + လ + း` → `ပြေလေး`, `ပ + ေ + ြ + ာ` → `ပြော`).
+     */
+    private fun tryFoldPendingMedialRaOntoPrecedingSyllable(
+        before: String,
+        ch: Char
+    ): TextEdit? {
+        if (ch in CONSONANTS_TAKING_MEDIAL_RA) return null
+
+        if (before.length >= 4 &&
+            before.endsWith("$VOWEL_E$PENDING_MARKER$MEDIAL_RA") &&
+            before[before.length - 4] in CONSONANTS_TAKING_MEDIAL_RA
+        ) {
+            val slice = before.substring((before.length - 12).coerceAtLeast(0))
+            val nextText = slice.dropLast(3) + "$MEDIAL_RA$VOWEL_E"
+            val resolvedCh = if (ch == ROUND_AA || ch == TALL_AA) {
+                resolveSmartAaChar(nextText)
+            } else {
+                ch
+            }
+            val markEdit = if (isCombiningMark(resolvedCh)) {
+                normalizeIncomingCombiningMark(nextText, resolvedCh)
+            } else {
+                TextEdit(0, resolvedCh.toString())
+            }
+            val finalWindow = applyEdit(nextText, markEdit)
+            return diffToTextEdit(slice, finalWindow)
+        }
+
+        if (isConsonant(ch) &&
+            before.length >= 5 &&
+            before.endsWith("$VOWEL_E$PENDING_MARKER$MEDIAL_RA$VOWEL_E") &&
+            before[before.length - 5] in CONSONANTS_TAKING_MEDIAL_RA
+        ) {
+            return TextEdit(
+                deleteBeforeCursor = 4,
+                commitText = "$MEDIAL_RA$VOWEL_E$ch$VOWEL_E"
+            )
+        }
+
+        return null
+    }
+
+    /**
+     * Resolves the unified AA vowel key to Tall AA (ါ, U+102B) after bare {ခ, ဂ, င, ဒ, ပ, ဝ}
+     * (including with ေ or tone marks, e.g. ပါ, ပေါ, ခါ, ငါ, ဒါ, ဝါ, သဒ္ဒါ) and Round AA (ာ, U+102C)
+     * after all other consonants or whenever a medial (ျ, ြ, ွ, ှ) is present (e.g. တာ, ကာ, ပြာ, ပြော, ပျား, ခွာ).
+     */
+    fun resolveSmartAaChar(textBeforeCursor: String): Char {
+        if (textBeforeCursor.isEmpty()) return ROUND_AA
+        var idx = textBeforeCursor.length - 1
+        var hasMedial = false
+        while (idx >= 0 && isCombiningMark(textBeforeCursor[idx])) {
+            if (isMedial(textBeforeCursor[idx])) {
+                hasMedial = true
+            }
+            idx--
+        }
+        if (idx >= 0 && isConsonant(textBeforeCursor[idx])) {
+            return if (!hasMedial && textBeforeCursor[idx] in CONSONANTS_TAKING_TALL_AA) {
+                TALL_AA
+            } else {
+                ROUND_AA
+            }
+        }
+        return ROUND_AA
     }
 
     private fun normalizeIncomingCombiningMark(before: String, ch: Char): TextEdit {
         val clusterStart = findTrailingMarkClusterStart(before)
         if (clusterStart >= 0) {
             val existingMarks = before.substring(clusterStart)
+            if ((ch == ROUND_AA || ch == TALL_AA) &&
+                (ROUND_AA in existingMarks || TALL_AA in existingMarks)
+            ) {
+                return TextEdit(deleteBeforeCursor = 0, commitText = "")
+            }
             if (ch in existingMarks && ch != ASAT) {
                 return TextEdit(deleteBeforeCursor = 0, commitText = "")
             }
-            val combined = (existingMarks + ch).toCharArray()
+            // If an out-of-order medial is added to a syllable with Tall AA (e.g. ပါ + ျ -> ပျာ),
+            // convert Tall AA to Round AA automatically.
+            val adjustedExisting = if (isMedial(ch) && TALL_AA in existingMarks) {
+                existingMarks.replace(TALL_AA, ROUND_AA)
+            } else {
+                existingMarks
+            }
+            val combined = (adjustedExisting + ch).toCharArray()
             val sorted = combined.sortedBy { markPriority(it) ?: Int.MAX_VALUE }
             val normalized = String(sorted.toCharArray())
             if (normalized != existingMarks + ch) {

@@ -6,6 +6,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.AndroidViewModel
 import com.example.data.AppLanguage
 import com.example.data.HapticStrength
+import com.example.data.KeyFontSizeOption
 import com.example.data.KeyHeightOption
 import com.example.data.KeyboardLanguage
 import com.example.data.KeyboardSettings
@@ -286,6 +287,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setHapticFeedback(enabled: Boolean) = repository.setHapticFeedback(enabled)
     fun setHapticStrength(strength: HapticStrength) = repository.setHapticStrength(strength)
     fun setKeyHeight(option: KeyHeightOption) = repository.setKeyHeight(option)
+    fun setKeyFontSize(option: KeyFontSizeOption) = repository.setKeyFontSize(option)
     fun setDefaultLanguage(language: KeyboardLanguage) {
         repository.setDefaultLanguage(language)
         val nextMode = if (language == KeyboardLanguage.MYANMAR) {
