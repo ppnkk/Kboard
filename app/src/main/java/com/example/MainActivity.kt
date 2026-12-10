@@ -123,6 +123,8 @@ fun MyanKeyApp(
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val recentEmojis by viewModel.recentEmojis.collectAsStateWithLifecycle()
+    val clipboardItems by viewModel.clipboardItems.collectAsStateWithLifecycle()
+    val learnedWords by viewModel.learnedWords.collectAsStateWithLifecycle()
     val imeStatus by viewModel.imeStatus.collectAsStateWithLifecycle()
     val studioState by viewModel.studioState.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
@@ -174,6 +176,7 @@ fun MyanKeyApp(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshImeStatus()
+                viewModel.syncSystemClipboard()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -272,9 +275,20 @@ fun MyanKeyApp(
                             studioState = studioState,
                             settings = settings,
                             recentEmojis = recentEmojis,
+                            clipboardItems = clipboardItems,
                             imeStatus = imeStatus,
                             onModeChange = viewModel::onModeChange,
                             onBuiltInCommit = viewModel::onBuiltInCommit,
+                            onBuiltInPasteClipboard = viewModel::onBuiltInPasteRaw,
+                            onCaptureClipboard = { text -> viewModel.captureClipboardText(text, pinned = false) },
+                            onTogglePinClipboard = viewModel::togglePinClipboardItem,
+                            onDeleteClipboard = viewModel::deleteClipboardItem,
+                            onClearUnpinnedClipboard = viewModel::clearUnpinnedClipboard,
+                            onSyncClipboard = viewModel::syncSystemClipboard,
+                            onEnableClipboardHistory = {
+                                viewModel.setClipboardHistoryEnabled(true)
+                                viewModel.syncSystemClipboard()
+                            },
                             onBuiltInReplaceLastCommit = viewModel::onBuiltInReplaceLastCommit,
                             onEmojiPicked = viewModel::recordRecentEmoji,
                             onBuiltInMoveCursor = viewModel::onBuiltInMoveCursor,
@@ -306,16 +320,13 @@ fun MyanKeyApp(
                             onOpenImePicker = {
                                 ImeStatusHelper.showInputMethodPicker(activityContext)
                                 viewModel.refreshImeStatus()
-                            },
-                            onCopiedMessage = { message ->
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(message)
-                                }
                             }
                         )
 
                         AppTab.SETTINGS -> SettingsScreen(
                             settings = settings,
+                            clipboardItems = clipboardItems,
+                            learnedWords = learnedWords,
                             onSelectAppLanguage = viewModel::setAppLanguage,
                             onSelectTheme = viewModel::setTheme,
                             onToggleAutoOrderCorrection = viewModel::setAutoOrderCorrection,
@@ -330,7 +341,20 @@ fun MyanKeyApp(
                             onSelectKeyFontSize = viewModel::setKeyFontSize,
                             onSelectDefaultLanguage = viewModel::setDefaultLanguage,
                             onToggleSplitWide = viewModel::setSplitOnWideScreens,
-                            onCopiedMessage = { message ->
+                            onUpdateCustomMyanmarOrder = viewModel::setCustomMyanmarOrder,
+                            onResetCustomMyanmarOrder = viewModel::resetCustomMyanmarOrder,
+                            onToggleClipboardHistory = viewModel::setClipboardHistoryEnabled,
+                            onToggleLocalWordMemory = viewModel::setLocalWordMemoryEnabled,
+                            onAddPinnedClip = { text -> viewModel.captureClipboardText(text, pinned = true) },
+                            onSyncClipboard = viewModel::syncSystemClipboard,
+                            onTogglePinClipboard = viewModel::togglePinClipboardItem,
+                            onDeleteClipboard = viewModel::deleteClipboardItem,
+                            onClearUnpinnedClipboard = viewModel::clearUnpinnedClipboard,
+                            onClearAllClipboard = viewModel::clearAllClipboard,
+                            onAddLearnedWord = viewModel::addCustomLearnedWord,
+                            onDeleteLearnedWord = viewModel::deleteLearnedWord,
+                            onClearLearnedWords = viewModel::clearLearnedWords,
+                            onShowMessage = { message ->
                                 scope.launch {
                                     snackbarHostState.showSnackbar(message)
                                 }

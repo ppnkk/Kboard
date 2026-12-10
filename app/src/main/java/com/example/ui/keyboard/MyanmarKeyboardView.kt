@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material.icons.filled.ViewStream
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
@@ -87,6 +88,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.R
+import com.example.data.ClipboardItem
 import com.example.data.KeyFontSizeOption
 import com.example.data.KeyboardSettings
 import com.example.data.SecondaryKeyGesture
@@ -112,6 +114,12 @@ enum class KeyboardEnterAction {
     SEARCH,
     SEND,
     GO
+}
+
+private enum class ActiveUtilityPanel {
+    NONE,
+    EMOJI,
+    CLIPBOARD
 }
 
 @Immutable
@@ -155,12 +163,19 @@ fun MyanmarKeyboardView(
     settings: KeyboardSettings,
     suggestions: List<String>,
     recentEmojis: List<String> = EmojiCatalog.defaultRecents,
+    clipboardItems: List<ClipboardItem> = emptyList(),
     enterAction: KeyboardEnterAction = KeyboardEnterAction.RETURN,
     applyNavigationBarPadding: Boolean = false,
     isSystemDark: Boolean = isSystemInDarkTheme(),
     isCompactHeight: Boolean = false,
     onModeChange: (KeyboardMode, Boolean) -> Unit,
     onCommitText: (String) -> Unit,
+    onPasteClipboardItem: (String) -> Unit = onCommitText,
+    onTogglePinClipboardItem: (String) -> Unit = {},
+    onDeleteClipboardItem: (String) -> Unit = {},
+    onClearUnpinnedClipboard: () -> Unit = {},
+    onSyncClipboard: () -> Unit = {},
+    onEnableClipboardHistory: () -> Unit = {},
     onReplaceLastCommit: (String) -> Unit = onCommitText,
     onEmojiPicked: (String) -> Unit = {},
     onMoveCursor: (Int) -> Unit = {},
@@ -181,7 +196,7 @@ fun MyanmarKeyboardView(
     var activePreview by remember { mutableStateOf<ActiveKeyPreview?>(null) }
     var previewSeq by remember { mutableLongStateOf(0L) }
     var doubleTapResetSeq by remember { mutableLongStateOf(0L) }
-    var showEmojiPicker by remember { mutableStateOf(false) }
+    var activePanel by remember { mutableStateOf(ActiveUtilityPanel.NONE) }
     val rootBounds = remember { LayoutBoundsHolder() }
 
     // Always cancel any active motor pulse and preview when the keyboard leaves composition or changes mode
@@ -194,7 +209,7 @@ fun MyanmarKeyboardView(
 
     LaunchedEffect(mode) {
         activePreview = null
-        showEmojiPicker = false
+        activePanel = ActiveUtilityPanel.NONE
     }
 
     // Safety net: never allow a floating key preview to remain stuck indefinitely
@@ -271,7 +286,7 @@ fun MyanmarKeyboardView(
         ) {
             val showTopStrip = settings.showSuggestions
 
-            if (showEmojiPicker) {
+            if (activePanel != ActiveUtilityPanel.NONE) {
                 val baseRow = resolveRowHeight(
                     isNumberStripRow = false,
                     isCompactHeight = isCompactHeight,
@@ -293,26 +308,56 @@ fun MyanmarKeyboardView(
                 } else {
                     if (isCompactHeight) 3.dp else 6.dp
                 }
-                val emojiPanelHeight = (topStripHeight + (baseRow * 4) + (metrics.rowVerticalGap * 3) + numRowExtra + 8.dp)
+                val utilityPanelHeight = (topStripHeight + (baseRow * 4) + (metrics.rowVerticalGap * 3) + numRowExtra + 8.dp)
                     .coerceIn(190.dp, 360.dp)
 
-                EmojiPickerPanel(
-                    recentEmojis = recentEmojis,
-                    isMyanmarMode = mode.isMyanmar,
-                    totalHeight = emojiPanelHeight,
-                    isWideDevice = metrics.isWideDevice,
-                    isCompactHeight = isCompactHeight,
-                    palette = palette,
-                    triggerHaptic = triggerHaptic,
-                    onSelectEmoji = { emoji ->
-                        onCommitText(emoji)
-                        onEmojiPicked(emoji)
-                    },
-                    onSpaceTap = { onCommitText(" ") },
-                    onMoveCursor = onMoveCursor,
-                    onBackspace = onBackspace,
-                    onCloseEmoji = { showEmojiPicker = false }
-                )
+                when (activePanel) {
+                    ActiveUtilityPanel.EMOJI -> EmojiPickerPanel(
+                        recentEmojis = recentEmojis,
+                        isMyanmarMode = mode.isMyanmar,
+                        totalHeight = utilityPanelHeight,
+                        isWideDevice = metrics.isWideDevice,
+                        isCompactHeight = isCompactHeight,
+                        palette = palette,
+                        triggerHaptic = triggerHaptic,
+                        onSelectEmoji = { emoji ->
+                            onCommitText(emoji)
+                            onEmojiPicked(emoji)
+                        },
+                        onSpaceTap = { onCommitText(" ") },
+                        onMoveCursor = onMoveCursor,
+                        onBackspace = onBackspace,
+                        onCloseEmoji = { activePanel = ActiveUtilityPanel.NONE },
+                        onOpenClipboard = { activePanel = ActiveUtilityPanel.CLIPBOARD }
+                    )
+
+                    ActiveUtilityPanel.CLIPBOARD -> ClipboardPanel(
+                        clipboardItems = clipboardItems,
+                        clipboardEnabled = settings.clipboardHistoryEnabled,
+                        isMyanmarMode = mode.isMyanmar,
+                        totalHeight = utilityPanelHeight,
+                        isWideDevice = metrics.isWideDevice,
+                        isCompactHeight = isCompactHeight,
+                        palette = palette,
+                        triggerHaptic = triggerHaptic,
+                        onPasteItem = { text ->
+                            doubleTapResetSeq += 1L
+                            onPasteClipboardItem(text)
+                        },
+                        onTogglePin = onTogglePinClipboardItem,
+                        onDeleteItem = onDeleteClipboardItem,
+                        onClearUnpinned = onClearUnpinnedClipboard,
+                        onSyncClipboard = onSyncClipboard,
+                        onEnableClipboard = onEnableClipboardHistory,
+                        onSwitchToEmoji = { activePanel = ActiveUtilityPanel.EMOJI },
+                        onSpaceTap = { onCommitText(" ") },
+                        onMoveCursor = onMoveCursor,
+                        onBackspace = onBackspace,
+                        onCloseClipboard = { activePanel = ActiveUtilityPanel.NONE }
+                    )
+
+                    ActiveUtilityPanel.NONE -> Unit
+                }
             } else {
                 if (showTopStrip) {
                     TopKeyboardStrip(
@@ -326,6 +371,12 @@ fun MyanmarKeyboardView(
                             doubleTapResetSeq += 1L
                             triggerHaptic(KeyHapticStyle.KEY_TAP)
                             onSuggestionClick(word)
+                        },
+                        onOpenClipboard = {
+                            doubleTapResetSeq += 1L
+                            activePreview = null
+                            triggerHaptic(KeyHapticStyle.MODIFIER_TAP)
+                            activePanel = ActiveUtilityPanel.CLIPBOARD
                         },
                         onToggleSplit = onToggleSplitWide?.let { toggle ->
                             {
@@ -343,6 +394,7 @@ fun MyanmarKeyboardView(
                     mode = mode,
                     shiftLocked = shiftLocked,
                     showNumberRow = settings.showNumberRow,
+                    customMyanmarOrder = settings.customMyanmarOrder,
                     secondaryKeyGesture = settings.secondaryKeyGesture,
                     doubleTapResetSeq = doubleTapResetSeq,
                     baseRowHeight = settings.keyHeight.rowHeight,
@@ -357,7 +409,12 @@ fun MyanmarKeyboardView(
                     onOpenEmoji = {
                         doubleTapResetSeq += 1L
                         activePreview = null
-                        showEmojiPicker = true
+                        activePanel = ActiveUtilityPanel.EMOJI
+                    },
+                    onOpenClipboard = {
+                        doubleTapResetSeq += 1L
+                        activePreview = null
+                        activePanel = ActiveUtilityPanel.CLIPBOARD
                     },
                     onOpenSettings = onOpenSettings?.let { open ->
                         {
@@ -396,7 +453,7 @@ fun MyanmarKeyboardView(
         }
 
         // Single in-window floating key preview overlay (zero WindowManager IPC, instant 120Hz)
-        if (!showEmojiPicker) {
+        if (activePanel == ActiveUtilityPanel.NONE) {
             activePreview?.let { preview ->
                 ActiveKeyPreviewOverlay(
                     preview = preview,
@@ -462,6 +519,7 @@ private fun KeyRowsGrid(
     mode: KeyboardMode,
     shiftLocked: Boolean,
     showNumberRow: Boolean,
+    customMyanmarOrder: List<Int>,
     secondaryKeyGesture: SecondaryKeyGesture,
     doubleTapResetSeq: Long,
     baseRowHeight: Dp,
@@ -474,6 +532,7 @@ private fun KeyRowsGrid(
     triggerHaptic: (KeyHapticStyle) -> Unit,
     onModeChange: (KeyboardMode, Boolean) -> Unit,
     onOpenEmoji: () -> Unit,
+    onOpenClipboard: () -> Unit,
     onOpenSettings: (() -> Unit)?,
     onMoveCursor: (Int) -> Unit,
     onCommitText: (String) -> Unit,
@@ -484,8 +543,8 @@ private fun KeyRowsGrid(
     onShowPreview: (token: String, label: String, centerX: Float, keyTopY: Float) -> Unit,
     onClearPreview: (token: String) -> Unit
 ) {
-    val rows = remember(mode, showNumberRow) {
-        MyanmarLayouts.rowsFor(mode, showNumberRow)
+    val rows = remember(mode, showNumberRow, customMyanmarOrder) {
+        MyanmarLayouts.rowsFor(mode, showNumberRow, customMyanmarOrder)
     }
     var lastShiftTapMs by remember { mutableLongStateOf(0L) }
     var lastCharTapToken by remember(mode, doubleTapResetSeq) { mutableStateOf<String?>(null) }
@@ -499,6 +558,7 @@ private fun KeyRowsGrid(
         rows,
         mode,
         showNumberRow,
+        customMyanmarOrder,
         baseRowHeight,
         keyFontSize,
         metrics,
@@ -663,6 +723,10 @@ private fun KeyRowsGrid(
 
                                         KeyActionType.SWITCH_LANGUAGE -> {
                                             onLanguageSwitchLongPress?.invoke()
+                                        }
+
+                                        KeyActionType.EMOJI -> {
+                                            onOpenClipboard()
                                         }
 
                                         else -> Unit
@@ -992,6 +1056,7 @@ private fun TopKeyboardStrip(
     isCompactHeight: Boolean,
     palette: KeyboardPalette,
     onSuggestionClick: (String) -> Unit,
+    onOpenClipboard: () -> Unit,
     onToggleSplit: (() -> Unit)?
 ) {
     Row(
@@ -1041,6 +1106,20 @@ private fun TopKeyboardStrip(
                     }
                 }
             }
+        }
+
+        IconButton(
+            onClick = onOpenClipboard,
+            modifier = Modifier
+                .size(36.dp)
+                .testTag("open_clipboard_button")
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.ContentPaste,
+                contentDescription = stringResource(R.string.cd_key_clipboard),
+                tint = palette.suggestionText.copy(alpha = 0.85f),
+                modifier = Modifier.size(19.dp)
+            )
         }
 
         if (isWideDevice && onToggleSplit != null) {
@@ -1263,7 +1342,8 @@ private fun KeyCap(
                             (keySpec.actionType == KeyActionType.CHARACTER &&
                                 allowCharLongPress &&
                                 keySpec.longPressOutput != null) ||
-                            keySpec.actionType == KeyActionType.SWITCH_LANGUAGE
+                            keySpec.actionType == KeyActionType.SWITCH_LANGUAGE ||
+                            keySpec.actionType == KeyActionType.EMOJI
                         ) {
                             delay(380L)
                             if (isActive) {

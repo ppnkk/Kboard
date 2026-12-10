@@ -5,6 +5,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.AndroidViewModel
 import com.example.data.AppLanguage
+import com.example.data.ClipboardItem
 import com.example.data.HapticStrength
 import com.example.data.KeyFontSizeOption
 import com.example.data.KeyHeightOption
@@ -12,6 +13,7 @@ import com.example.data.KeyboardLanguage
 import com.example.data.KeyboardSettings
 import com.example.data.KeyboardSettingsRepository
 import com.example.data.KeyboardThemeOption
+import com.example.data.LearnedWord
 import com.example.data.SecondaryKeyGesture
 import com.example.data.TypingStyle
 import com.example.ime.ImeStatus
@@ -20,6 +22,7 @@ import com.example.keyboard.KeyboardMode
 import com.example.keyboard.LastCommitSnapshot
 import com.example.keyboard.MyanmarUnicodeEngine
 import com.example.keyboard.OfflineWordSuggester
+import com.example.keyboard.SystemClipboardBridge
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +49,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val settings: StateFlow<KeyboardSettings> = repository.settings
     val recentEmojis: StateFlow<List<String>> = repository.recentEmojis
+    val clipboardItems: StateFlow<List<ClipboardItem>> = repository.clipboardItems
+    val learnedWords: StateFlow<List<LearnedWord>> = repository.learnedWords
 
     private val _imeStatus = MutableStateFlow(ImeStatusHelper.checkStatus(application))
     val imeStatus: StateFlow<ImeStatus> = _imeStatus.asStateFlow()
@@ -55,7 +60,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             keyboardMode = when (repository.settings.value.defaultLanguage) {
                 KeyboardLanguage.MYANMAR -> KeyboardMode.MYANMAR_BASE
                 KeyboardLanguage.ENGLISH -> KeyboardMode.ENGLISH_LOWER
-            }
+            },
+            suggestions = OfflineWordSuggester.suggest(
+                textBeforeCursor = "",
+                isMyanmarMode = repository.settings.value.defaultLanguage == KeyboardLanguage.MYANMAR,
+                learnedWords = activeLearnedWords()
+            )
         )
     )
     val studioState: StateFlow<StudioUiState> = _studioState.asStateFlow()
@@ -77,7 +87,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             state.copy(
                 textValue = newValue,
                 syllableCount = MyanmarUnicodeEngine.countSyllables(newValue.text),
-                suggestions = OfflineWordSuggester.suggest(beforeCursor, state.keyboardMode.isMyanmar)
+                suggestions = OfflineWordSuggester.suggest(beforeCursor, state.keyboardMode.isMyanmar, activeLearnedWords())
             )
         }
     }
@@ -89,7 +99,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             state.copy(
                 keyboardMode = nextMode,
                 shiftLocked = locked,
-                suggestions = OfflineWordSuggester.suggest(before, nextMode.isMyanmar)
+                suggestions = OfflineWordSuggester.suggest(before, nextMode.isMyanmar, activeLearnedWords())
+            )
+        }
+    }
+
+    fun onBuiltInPasteRaw(text: String) {
+        if (text.isEmpty()) return
+        lastCommitSnapshot = null
+        _studioState.update { state ->
+            val current = state.textValue
+            val start = current.selection.min.coerceIn(0, current.text.length)
+            val end = current.selection.max.coerceIn(0, current.text.length)
+            val before = current.text.substring(0, start)
+            val after = current.text.substring(end)
+            val updatedBefore = before + text
+            val updatedText = updatedBefore + after
+            state.copy(
+                textValue = TextFieldValue(
+                    text = updatedText,
+                    selection = TextRange(updatedBefore.length)
+                ),
+                syllableCount = MyanmarUnicodeEngine.countSyllables(updatedText),
+                suggestions = OfflineWordSuggester.suggest(updatedBefore, state.keyboardMode.isMyanmar, activeLearnedWords())
             )
         }
     }
@@ -104,6 +136,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val end = current.selection.max.coerceIn(0, current.text.length)
             val before = current.text.substring(0, start)
             val after = current.text.substring(end)
+
+            if (currentSettings.localWordMemoryEnabled &&
+                OfflineWordSuggester.isWordBoundaryDelimiter(incoming)
+            ) {
+                val completed = OfflineWordSuggester.extractCompletedWord(before)
+                if (completed.isNotEmpty()) {
+                    repository.recordLearnedWord(completed)
+                }
+            }
 
             val edit = MyanmarUnicodeEngine.computeEdit(
                 textBeforeCursor = before,
@@ -136,7 +177,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     selection = TextRange(updatedCursor)
                 ),
                 syllableCount = MyanmarUnicodeEngine.countSyllables(updatedText),
-                suggestions = OfflineWordSuggester.suggest(updatedBefore, state.keyboardMode.isMyanmar)
+                suggestions = OfflineWordSuggester.suggest(updatedBefore, state.keyboardMode.isMyanmar, activeLearnedWords())
             )
         }
     }
@@ -174,7 +215,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     selection = TextRange(updatedCursor)
                 ),
                 syllableCount = MyanmarUnicodeEngine.countSyllables(updatedText),
-                suggestions = OfflineWordSuggester.suggest(updatedBefore, state.keyboardMode.isMyanmar)
+                suggestions = OfflineWordSuggester.suggest(updatedBefore, state.keyboardMode.isMyanmar, activeLearnedWords())
             )
         }
     }
@@ -203,7 +244,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     selection = TextRange(newBefore.length)
                 ),
                 syllableCount = MyanmarUnicodeEngine.countSyllables(updatedText),
-                suggestions = OfflineWordSuggester.suggest(newBefore, state.keyboardMode.isMyanmar)
+                suggestions = OfflineWordSuggester.suggest(newBefore, state.keyboardMode.isMyanmar, activeLearnedWords())
             )
         }
     }
@@ -229,7 +270,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val before = text.substring(0, newPos.coerceIn(0, text.length))
             state.copy(
                 textValue = current.copy(selection = TextRange(newPos)),
-                suggestions = OfflineWordSuggester.suggest(before, state.keyboardMode.isMyanmar)
+                suggestions = OfflineWordSuggester.suggest(before, state.keyboardMode.isMyanmar, activeLearnedWords())
             )
         }
     }
@@ -241,6 +282,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onSuggestionClick(word: String) {
         lastCommitSnapshot = null
+        if (settings.value.localWordMemoryEnabled) {
+            repository.recordLearnedWord(word)
+        }
         _studioState.update { state ->
             val current = state.textValue
             val start = current.selection.min.coerceIn(0, current.text.length)
@@ -260,7 +304,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     selection = TextRange(newBefore.length)
                 ),
                 syllableCount = MyanmarUnicodeEngine.countSyllables(updatedText),
-                suggestions = OfflineWordSuggester.suggest(newBefore, state.keyboardMode.isMyanmar)
+                suggestions = OfflineWordSuggester.suggest(newBefore, state.keyboardMode.isMyanmar, activeLearnedWords())
             )
         }
     }
@@ -271,7 +315,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             state.copy(
                 textValue = TextFieldValue(""),
                 syllableCount = 0,
-                suggestions = OfflineWordSuggester.suggest("", state.keyboardMode.isMyanmar)
+                suggestions = OfflineWordSuggester.suggest("", state.keyboardMode.isMyanmar, activeLearnedWords())
             )
         }
     }
@@ -298,6 +342,60 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onModeChange(nextMode, false)
     }
     fun setSplitOnWideScreens(enabled: Boolean) = repository.setSplitOnWideScreens(enabled)
+    fun setCustomMyanmarOrder(order: List<Int>) = repository.setCustomMyanmarOrder(order)
+    fun resetCustomMyanmarOrder() = repository.resetCustomMyanmarOrder()
+    fun setClipboardHistoryEnabled(enabled: Boolean) = repository.setClipboardHistoryEnabled(enabled)
+    fun setLocalWordMemoryEnabled(enabled: Boolean) {
+        repository.setLocalWordMemoryEnabled(enabled)
+        refreshStudioSuggestions()
+    }
+
+    fun syncSystemClipboard() {
+        if (!settings.value.clipboardHistoryEnabled) return
+        val currentClip = SystemClipboardBridge.readCurrentPlainText(getApplication())
+        if (!currentClip.isNullOrBlank()) {
+            repository.captureClipboardText(currentClip)
+        }
+    }
+
+    fun captureClipboardText(text: String, pinned: Boolean = false) {
+        repository.captureClipboardText(text, pinned = pinned, respectToggle = !pinned)
+    }
+
+    fun togglePinClipboardItem(id: String) = repository.togglePinClipboardItem(id)
+    fun deleteClipboardItem(id: String) = repository.deleteClipboardItem(id)
+    fun clearUnpinnedClipboard() = repository.clearUnpinnedClipboard()
+    fun clearAllClipboard() = repository.clearAllClipboard()
+
+    fun addCustomLearnedWord(word: String): Boolean {
+        val beforeCount = repository.learnedWords.value.size
+        val existed = repository.learnedWords.value.any { it.word == word.trim() }
+        repository.recordLearnedWord(word, respectToggle = false)
+        refreshStudioSuggestions()
+        return existed || repository.learnedWords.value.size > beforeCount
+    }
+
+    fun deleteLearnedWord(word: String) {
+        repository.deleteLearnedWord(word)
+        refreshStudioSuggestions()
+    }
+
+    fun clearLearnedWords() {
+        repository.clearLearnedWords()
+        refreshStudioSuggestions()
+    }
+
+    private fun activeLearnedWords(): List<LearnedWord> =
+        if (repository.settings.value.localWordMemoryEnabled) repository.learnedWords.value else emptyList()
+
+    private fun refreshStudioSuggestions() {
+        _studioState.update { state ->
+            val before = textBeforeCursor(state.textValue)
+            state.copy(
+                suggestions = OfflineWordSuggester.suggest(before, state.keyboardMode.isMyanmar, activeLearnedWords())
+            )
+        }
+    }
 
     private fun textBeforeCursor(value: TextFieldValue): String {
         val pos = value.selection.start.coerceIn(0, value.text.length)

@@ -22,7 +22,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Backspace
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Height
 import androidx.compose.material.icons.outlined.Keyboard
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -116,6 +119,11 @@ fun UserGuideScreen(
                     icon = Icons.Outlined.Spellcheck,
                     titleRes = R.string.guide_suggestions_title,
                     descRes = R.string.guide_suggestions_desc
+                ),
+                GuideItem(
+                    icon = Icons.Outlined.AutoStories,
+                    titleRes = R.string.guide_local_memory_title,
+                    descRes = R.string.guide_local_memory_desc
                 )
             )
         ),
@@ -139,6 +147,11 @@ fun UserGuideScreen(
                     icon = Icons.Outlined.EmojiEmotions,
                     titleRes = R.string.guide_emoji_title,
                     descRes = R.string.guide_emoji_desc
+                ),
+                GuideItem(
+                    icon = Icons.Outlined.ContentPaste,
+                    titleRes = R.string.guide_clipboard_title,
+                    descRes = R.string.guide_clipboard_desc
                 ),
                 GuideItem(
                     icon = Icons.Outlined.Language,
@@ -185,6 +198,11 @@ fun UserGuideScreen(
                     icon = Icons.Outlined.Splitscreen,
                     titleRes = R.string.guide_split_layout_title,
                     descRes = R.string.guide_split_layout_desc
+                ),
+                GuideItem(
+                    icon = Icons.Rounded.DragIndicator,
+                    titleRes = R.string.guide_custom_layout_title,
+                    descRes = R.string.guide_custom_layout_desc
                 )
             )
         ),

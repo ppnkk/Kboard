@@ -222,10 +222,104 @@ object MyanmarLayouts {
         )
     )
 
-    fun rowsFor(mode: KeyboardMode, showNumberRow: Boolean): List<List<KeySpec>> {
+    const val MYANMAR_MOVABLE_KEY_COUNT = 30
+    val defaultMyanmarOrder: List<Int> = (0 until MYANMAR_MOVABLE_KEY_COUNT).toList()
+
+    private val defaultMovableBaseKeys: List<KeySpec> =
+        baganBaseRows[0] +
+            baganBaseRows[1] +
+            baganBaseRows[2].subList(1, baganBaseRows[2].size - 1)
+
+    private val defaultMovableShiftKeys: List<KeySpec> =
+        baganShiftRows[0] +
+            baganShiftRows[1] +
+            baganShiftRows[2].subList(1, baganShiftRows[2].size - 1)
+
+    fun isValidCustomOrder(order: List<Int>): Boolean {
+        if (order.size != MYANMAR_MOVABLE_KEY_COUNT) return false
+        val seen = BooleanArray(MYANMAR_MOVABLE_KEY_COUNT)
+        for (value in order) {
+            if (value !in 0 until MYANMAR_MOVABLE_KEY_COUNT || seen[value]) return false
+            seen[value] = true
+        }
+        return true
+    }
+
+    fun normalizeCustomOrder(order: List<Int>): List<Int> {
+        if (!isValidCustomOrder(order) || order == defaultMyanmarOrder) return emptyList()
+        return order.toList()
+    }
+
+    fun parseCustomOrder(raw: String?): List<Int> {
+        if (raw.isNullOrBlank()) return emptyList()
+        val tokens = raw.split(',')
+        if (tokens.size != MYANMAR_MOVABLE_KEY_COUNT) return emptyList()
+        val parsed = ArrayList<Int>(MYANMAR_MOVABLE_KEY_COUNT)
+        for (token in tokens) {
+            val idx = token.trim().toIntOrNull() ?: return emptyList()
+            parsed.add(idx)
+        }
+        return normalizeCustomOrder(parsed)
+    }
+
+    fun serializeCustomOrder(order: List<Int>): String {
+        val normalized = normalizeCustomOrder(order)
+        return if (normalized.isEmpty()) "" else normalized.joinToString(",")
+    }
+
+    fun swapMyanmarKeys(currentOrder: List<Int>, fromSlot: Int, toSlot: Int): List<Int> {
+        if (fromSlot !in 0 until MYANMAR_MOVABLE_KEY_COUNT ||
+            toSlot !in 0 until MYANMAR_MOVABLE_KEY_COUNT ||
+            fromSlot == toSlot
+        ) {
+            return normalizeCustomOrder(currentOrder)
+        }
+        val mutable = if (isValidCustomOrder(currentOrder)) {
+            currentOrder.toMutableList()
+        } else {
+            defaultMyanmarOrder.toMutableList()
+        }
+        val tmp = mutable[fromSlot]
+        mutable[fromSlot] = mutable[toSlot]
+        mutable[toSlot] = tmp
+        return normalizeCustomOrder(mutable)
+    }
+
+    fun movableKeysFor(
+        isShift: Boolean,
+        customMyanmarOrder: List<Int> = emptyList()
+    ): List<KeySpec> {
+        val defaults = if (isShift) defaultMovableShiftKeys else defaultMovableBaseKeys
+        if (!isValidCustomOrder(customMyanmarOrder)) return defaults
+        return customMyanmarOrder.map { defaults[it] }
+    }
+
+    private fun applyCustomOrder(
+        defaultRows: List<List<KeySpec>>,
+        defaultFlat: List<KeySpec>,
+        customMyanmarOrder: List<Int>
+    ): List<List<KeySpec>> {
+        if (!isValidCustomOrder(customMyanmarOrder)) return defaultRows
+        val reordered = customMyanmarOrder.map { defaultFlat[it] }
+        return listOf(
+            reordered.subList(0, 11),
+            reordered.subList(11, 21),
+            buildList(11) {
+                add(defaultRows[2].first())
+                addAll(reordered.subList(21, 30))
+                add(defaultRows[2].last())
+            }
+        )
+    }
+
+    fun rowsFor(
+        mode: KeyboardMode,
+        showNumberRow: Boolean,
+        customMyanmarOrder: List<Int> = emptyList()
+    ): List<List<KeySpec>> {
         val coreRows = when (mode) {
-            KeyboardMode.MYANMAR_BASE -> baganBaseRows
-            KeyboardMode.MYANMAR_SHIFT -> baganShiftRows
+            KeyboardMode.MYANMAR_BASE -> applyCustomOrder(baganBaseRows, defaultMovableBaseKeys, customMyanmarOrder)
+            KeyboardMode.MYANMAR_SHIFT -> applyCustomOrder(baganShiftRows, defaultMovableShiftKeys, customMyanmarOrder)
             KeyboardMode.ENGLISH_LOWER -> englishLowerRows
             KeyboardMode.ENGLISH_UPPER -> englishUpperRows
             KeyboardMode.SYMBOLS_MYANMAR -> myanmarSymbolRows

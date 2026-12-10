@@ -37,6 +37,7 @@ import com.example.keyboard.KeyboardMode
 import com.example.keyboard.LastCommitSnapshot
 import com.example.keyboard.MyanmarUnicodeEngine
 import com.example.keyboard.OfflineWordSuggester
+import com.example.keyboard.SystemClipboardBridge
 import com.example.ui.AppTab
 import com.example.ui.keyboard.KeyboardEnterAction
 import com.example.ui.keyboard.MyanmarKeyboardView
@@ -74,6 +75,7 @@ class MyanmarInputMethodService :
 
     private lateinit var settingsRepository: KeyboardSettingsRepository
     private var activeInputView: ComposeView? = null
+    private var unregisterClipboardListener: (() -> Unit)? = null
 
     private var keyboardMode by mutableStateOf(KeyboardMode.MYANMAR_BASE)
     private var shiftLocked by mutableStateOf(false)
@@ -89,6 +91,11 @@ class MyanmarInputMethodService :
         savedStateRegistryController.performRestore(null)
         moveLifecycleTo(Lifecycle.State.CREATED)
         settingsRepository = KeyboardSettingsRepository.getInstance(this)
+        unregisterClipboardListener = SystemClipboardBridge.registerListener(this) { copiedText ->
+            if (!isSensitiveField) {
+                settingsRepository.captureClipboardText(copiedText)
+            }
+        }
         isSystemDark = isNightModeActive(resources.configuration)
         isLandscape = isLandscapeOrientation(resources.configuration)
         keyboardMode = defaultModeFromSettings()
@@ -116,6 +123,7 @@ class MyanmarInputMethodService :
             setContent {
                 val settings by settingsRepository.settings.collectAsState()
                 val recentEmojis by settingsRepository.recentEmojis.collectAsState()
+                val clipboardItems by settingsRepository.clipboardItems.collectAsState()
                 MyanKeyTheme(darkTheme = settings.theme.isDarkTheme(isSystemDark)) {
                     MyanmarKeyboardView(
                         mode = keyboardMode,
@@ -123,6 +131,7 @@ class MyanmarInputMethodService :
                         settings = settings,
                         suggestions = suggestions,
                         recentEmojis = recentEmojis,
+                        clipboardItems = clipboardItems,
                         enterAction = enterAction,
                         applyNavigationBarPadding = true,
                         isSystemDark = isSystemDark,
@@ -135,6 +144,25 @@ class MyanmarInputMethodService :
                         },
                         onCommitText = { text ->
                             commitWithEngine(text, settings.typingStyle, settings.autoOrderCorrection)
+                        },
+                        onPasteClipboardItem = { text ->
+                            pasteRawText(text)
+                        },
+                        onTogglePinClipboardItem = { id ->
+                            settingsRepository.togglePinClipboardItem(id)
+                        },
+                        onDeleteClipboardItem = { id ->
+                            settingsRepository.deleteClipboardItem(id)
+                        },
+                        onClearUnpinnedClipboard = {
+                            settingsRepository.clearUnpinnedClipboard()
+                        },
+                        onSyncClipboard = {
+                            syncClipboardIfAllowed()
+                        },
+                        onEnableClipboardHistory = {
+                            settingsRepository.setClipboardHistoryEnabled(true)
+                            syncClipboardIfAllowed()
                         },
                         onReplaceLastCommit = { replacement ->
                             replaceLastCommitWithEngine(
@@ -197,6 +225,7 @@ class MyanmarInputMethodService :
         }
         shiftLocked = false
         lastCommitSnapshot = null
+        syncClipboardIfAllowed()
         refreshSuggestions()
     }
 
@@ -238,6 +267,8 @@ class MyanmarInputMethodService :
     }
 
     override fun onDestroy() {
+        unregisterClipboardListener?.invoke()
+        unregisterClipboardListener = null
         activeInputView?.disposeComposition()
         activeInputView = null
         HapticFeedbackService.getInstance(this).cancel()
@@ -282,6 +313,30 @@ class MyanmarInputMethodService :
         }
     }
 
+    private fun syncClipboardIfAllowed() {
+        if (isSensitiveField || !settingsRepository.settings.value.clipboardHistoryEnabled) return
+        val currentClip = SystemClipboardBridge.readCurrentPlainText(this)
+        if (!currentClip.isNullOrBlank()) {
+            settingsRepository.captureClipboardText(currentClip)
+        }
+    }
+
+    private fun pasteRawText(text: String) {
+        if (text.isEmpty()) return
+        lastCommitSnapshot = null
+        val ic = currentInputConnection ?: return
+        ic.commitText(text, 1)
+        refreshSuggestions()
+    }
+
+    private fun learnWordIfAllowed(textBeforeBoundary: String) {
+        if (isSensitiveField || !settingsRepository.settings.value.localWordMemoryEnabled) return
+        val completed = OfflineWordSuggester.extractCompletedWord(textBeforeBoundary)
+        if (completed.isNotEmpty()) {
+            settingsRepository.recordLearnedWord(completed)
+        }
+    }
+
     private fun commitWithEngine(
         text: String,
         typingStyle: TypingStyle,
@@ -289,6 +344,9 @@ class MyanmarInputMethodService :
     ) {
         val ic = currentInputConnection ?: return
         val before = ic.getTextBeforeCursor(24, 0)?.toString().orEmpty()
+        if (OfflineWordSuggester.isWordBoundaryDelimiter(text)) {
+            learnWordIfAllowed(before)
+        }
         val edit = MyanmarUnicodeEngine.computeEdit(
             textBeforeCursor = before,
             incoming = text,
@@ -380,12 +438,17 @@ class MyanmarInputMethodService :
         }
         val suffix = if (keyboardMode.isMyanmar) "" else " "
         ic.commitText(word + suffix, 1)
+        if (!isSensitiveField && settingsRepository.settings.value.localWordMemoryEnabled) {
+            settingsRepository.recordLearnedWord(word)
+        }
         refreshSuggestions()
     }
 
     private fun performEnterAction() {
         lastCommitSnapshot = null
         val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(32, 0)?.toString().orEmpty()
+        learnWordIfAllowed(before)
         val info = currentInputEditorInfo
         val actionId = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
         val isMultiline = info?.inputType?.and(InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
@@ -407,9 +470,15 @@ class MyanmarInputMethodService :
             return
         }
         val before = currentInputConnection?.getTextBeforeCursor(32, 0)?.toString().orEmpty()
+        val learned = if (settingsRepository.settings.value.localWordMemoryEnabled) {
+            settingsRepository.learnedWords.value
+        } else {
+            emptyList()
+        }
         suggestions = OfflineWordSuggester.suggest(
             textBeforeCursor = before,
-            isMyanmarMode = keyboardMode.isMyanmar
+            isMyanmarMode = keyboardMode.isMyanmar,
+            learnedWords = learned
         )
     }
 

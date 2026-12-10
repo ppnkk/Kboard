@@ -108,16 +108,25 @@
     <string name="setting_split_wide_title">Tablet နှင့် Foldable အတွက် Split Layout</string>
     <string name="setting_split_wide_desc">မျက်နှာပြင်ကျယ်သော စက်များတွင် လက်မဖြင့်ရိုက်ရလွယ်ကူစေရန် ဘယ်/ညာ ခွဲပြသမည်</string>
 
-    <!-- Support & Donate -->
-    <string name="settings_support_section">အားပေးလှူဒါန်းရန် (Donate)</string>
-    <string name="donate_card_title">Kboard ကို အားပေးရန် (မိမိသဘောဆန္ဒအလျောက်)</string>
-    <string name="donate_card_desc">Kboard သည် 100% အခမဲ့၊ Offline ဖြစ်ပြီး ကြော်ငြာမပါပါ။ ဆက်လက်ဖန်တီးနိုင်ရန် KPay မှတစ်ဆင့် စေတနာရှိသလောက် အားပေးလှူဒါန်းနိုင်ပါသည်။</string>
-    <string name="donate_kpay_label">KPay နံပါတ်</string>
-    <string name="donate_kpay_number">09420150196</string>
-    <string name="donate_copy_button">Copy ကူးရန်</string>
-    <string name="donate_copied_button">Copy ကူးပြီး</string>
-    <string name="donate_copied_snackbar">KPay နံပါတ် 09420150196 ကို Copy ကူးပြီးပါပြီ</string>
-    <string name="donate_thanks_note">အားပေးမှုအတွက် အထူးကျေးဇူးတင်ပါသည်။</string>
+    <!-- Custom Key Layout Editor -->
+    <string name="setting_custom_layout_title">ခလုတ်နေရာ စိတ်ကြိုက်ရွှေ့ရန်</string>
+    <string name="setting_custom_layout_desc">မြန်မာခလုတ်များကို လက်ဖြင့်ဖိဆွဲ၍ လိုချင်သောနေရာသို့ ပြောင်းလဲစီစဉ်ပါ</string>
+    <string name="custom_layout_badge_default">မူလ</string>
+    <string name="custom_layout_badge_custom">ပြင်ဆင်ထား</string>
+    <string name="layout_editor_title">ခလုတ်နေရာ စိတ်ကြိုက်ရွှေ့ရန်</string>
+    <string name="layout_editor_subtitle">ခလုတ်တစ်ခုကို အခြားခလုတ်ပေါ်သို့ ဖိဆွဲ၍ နေရာလဲလှယ်ပါ</string>
+    <string name="cd_layout_editor_back">Settings သို့ ပြန်သွားရန်</string>
+    <string name="layout_editor_reset">မူလပြန်ထား</string>
+    <string name="layout_editor_undo">နောက်ပြန်</string>
+    <string name="layout_editor_layer_base">အဓိကခလုတ်</string>
+    <string name="layout_editor_layer_shift">Shift အကြိုကြည့်</string>
+    <string name="layout_editor_hint_idle">ခလုတ်ကို ဖိဆွဲ၍နေရာလဲပါ သို့မဟုတ် ခလုတ်နှစ်ခုကို တစ်ချက်စီနှိပ်၍လဲပါ</string>
+    <string name="layout_editor_hint_selected">%1$s ကို ရွေးထားသည် — နေရာလဲရန် အခြားခလုတ်ကိုနှိပ်ပါ</string>
+    <string name="layout_editor_hint_dragging">%1$s ကို ရွှေ့နေသည် — အခြားခလုတ်ပေါ်သို့ လွှတ်ချပါ</string>
+    <string name="layout_editor_hint_swap_preview">လွှတ်လိုက်ပါက %1$s ⇄ %2$s နေရာလဲမည်</string>
+    <string name="layout_editor_saved_note">ပြင်ဆင်မှုများသည် အလိုအလျောက် သိမ်းဆည်းပြီး သင့်မြန်မာ Keyboard တွင် ချက်ချင်းအသက်ဝင်ပါမည်။ တွဲဖက် Shift စာလုံးများလည်း အတူတူ လိုက်ပါပြောင်းလဲပေးပါသည်။</string>
+    <string name="layout_editor_reset_snackbar">မူလ မြန်မာခလုတ်နေရာများအတိုင်း ပြန်လည်ထားရှိပြီးပါပြီ</string>
+    <string name="layout_editor_locked_keys_note">Shift၊ Backspace နှင့် အောက်ဆုံးတန်း ထိန်းချုပ်ခလုတ်များသည် ပုံသေနေရာတွင် ရှိနေပါမည်။</string>
 
     <!-- Keyboard & Emoji Accessibility -->
     <string name="cd_key_shift">Shift</string>
@@ -127,10 +136,56 @@
     <string name="cd_key_language">ဘာသာစကား ပြောင်းရန်</string>
     <string name="cd_key_symbols">သင်္ကေတနှင့် ဂဏန်းများ ပြောင်းရန်</string>
     <string name="cd_key_emoji">Emoji keyboard</string>
+    <string name="cd_key_clipboard">Offline Clipboard</string>
     <string name="cd_emoji_back">စာလုံး Keyboard သို့ ပြန်သွားရန်</string>
     <string name="cd_toggle_split">Split keyboard layout ပြောင်းရန်</string>
     <string name="cd_key_settings">Keyboard Settings ဖွင့်ရန်</string>
     <string name="space_cursor_hint">◀ Cursor ▶</string>
+
+    <!-- Offline Clipboard & Local Word Memory -->
+    <string name="settings_local_memory_section">Clipboard နှင့် Local Memory</string>
+    <string name="setting_clipboard_history_title">Offline Clipboard History</string>
+    <string name="setting_clipboard_history_desc">Copy ကူးထားသော စာသားများနှင့် Pin မှတ်ထားသော စာများကို ဖုန်းအတွင်း၌သာ သိမ်းပေးမည် (Password များကို အလိုအလျောက် ချန်လှပ်မည်)</string>
+    <string name="setting_local_word_memory_title">Local Word Memory (စာလုံးမှတ်ဉာဏ်)</string>
+    <string name="setting_local_word_memory_desc">သင်အသုံးများသော မြန်မာနှင့် English စာလုံးများကို ဖုန်းအတွင်း၌သာ မှတ်သားပြီး အကြံပြုချက်တွင် ဦးစားပေးပြသမည်</string>
+    <string name="setting_manage_local_memory_title">Clipboard နှင့် မှတ်ထားသော စာလုံးများ စီမံရန်</string>
+    <string name="setting_manage_local_memory_desc">စာသားများ Pin မှတ်ခြင်း၊ စာလုံးထည့်ခြင်း သို့မဟုတ် ဖျက်ပစ်ခြင်းများ ပြုလုပ်ပါ</string>
+
+    <string name="clipboard_panel_title">Clipboard</string>
+    <string name="cd_clipboard_sync">နောက်ဆုံး Copy ကူးထားသည်ကို စစ်ဆေးရန်</string>
+    <string name="cd_clipboard_clear_unpinned">Pin မထားသော စာများ ရှင်းရန်</string>
+    <string name="clipboard_disabled_hint">Offline Clipboard ကို ပိတ်ထားပါသည်။ Copy ကူးထားသော စာသားများကို ဖုန်းအတွင်း၌ သိမ်းရန် ပြန်ဖွင့်ပါ။</string>
+    <string name="clipboard_turn_on_action">Clipboard ဖွင့်ရန်</string>
+    <string name="clipboard_empty_hint">သိမ်းထားသော စာသား မရှိသေးပါ။ စာသား Copy ကူးပါ သို့မဟုတ် Settings တွင် Pin စာသား ထည့်သွင်းပါ။</string>
+    <string name="cd_clipboard_pin">Pin မှတ်ရန်</string>
+    <string name="cd_clipboard_unpin">Pin ဖြုတ်ရန်</string>
+    <string name="cd_clipboard_delete">ဖျက်ရန်</string>
+
+    <string name="local_memory_screen_title">Clipboard နှင့် Local Memory</string>
+    <string name="local_memory_screen_subtitle">100% ဖုန်းအတွင်း၌သာ · Permission မလိုပါ</string>
+    <string name="cd_local_memory_back">Settings သို့ ပြန်သွားရန်</string>
+    <string name="local_memory_privacy_note">ဤဖုန်း၏ Kboard အတွင်း၌သာ လုံခြုံစွာ သိမ်းဆည်းပါသည်။ Password နှင့် လျှို့ဝှက်စာသားများကို လုံးဝမသိမ်းဆည်းပါ။</string>
+    <string name="local_memory_tab_clipboard">Clipboard (%1$d)</string>
+    <string name="local_memory_tab_words">မှတ်ထားသော စာလုံး (%1$d)</string>
+    <string name="local_memory_add_clip_title">Pin စာသား အသစ်သိမ်းရန်</string>
+    <string name="local_memory_add_clip_hint">ဖုန်းနံပါတ်၊ လိပ်စာ၊ နှုတ်ဆက်စကား သို့မဟုတ် အသုံးများသော စာသား…</string>
+    <string name="local_memory_save_pinned_action">Pin သိမ်းရန်</string>
+    <string name="local_memory_sync_action">Sync လုပ်ရန်</string>
+    <string name="local_memory_clear_unpinned">Pin မထားသည်များ ရှင်းရန်</string>
+    <string name="local_memory_clear_all">အားလုံး ရှင်းရန်</string>
+    <string name="local_memory_pinned_badge">Pin ထားသည်</string>
+    <string name="local_memory_clipboard_empty">Clipboard စာသား မရှိသေးပါ။ အခြား App မှ Copy ကူးပါ သို့မဟုတ် အပေါ်တွင် Pin စာသား ထည့်သွင်းပါ။</string>
+    <string name="local_memory_add_word_title">စိတ်ကြိုက်စာလုံး ထည့်သွင်းရန်</string>
+    <string name="local_memory_add_word_hint">မြန်မာ သို့မဟုတ် English စာလုံး ရိုက်ထည့်ပါ…</string>
+    <string name="local_memory_add_word_action">ထည့်ရန်</string>
+    <string name="cd_learned_word_delete">မှတ်ထားသော စာလုံး ဖျက်ရန်</string>
+    <string name="local_memory_words_empty">မှတ်ထားသော စာလုံး မရှိသေးပါ။ သင်စာရိုက်သည့်အခါ အသုံးများသော စာလုံးများကို အလိုအလျောက် မှတ်ပေးပါမည် (Password နှင့် ဂဏန်းသက်သက်များကို ချန်လှပ်ပါသည်)။</string>
+    <string name="local_memory_clip_saved">Pin စာသားကို ဖုန်းအတွင်း သိမ်းပြီးပါပြီ</string>
+    <string name="local_memory_clip_synced">ဖုန်း Clipboard ကို စစ်ဆေးပြီးပါပြီ</string>
+    <string name="local_memory_clips_cleared">Clipboard စာသားများကို ရှင်းလင်းပြီးပါပြီ</string>
+    <string name="local_memory_word_saved">စာလုံးကို Local Memory တွင် သိမ်းပြီးပါပြီ</string>
+    <string name="local_memory_word_invalid">မြန်မာ သို့မဟုတ် English စာလုံးတစ်လုံးတည်း ရိုက်ထည့်ပါ (Space နှင့် ဂဏန်းသက်သက် မရပါ)</string>
+    <string name="local_memory_words_cleared">Local Word Memory အားလုံးကို ရှင်းလင်းပြီးပါပြီ</string>
 
     <!-- User Guide -->
     <string name="setting_user_guide_title">အသုံးပြုနည်း လမ်းညွှန် (User Guide)</string>
@@ -155,6 +210,8 @@
     <string name="guide_patsint_example">မ + ္ + မ → မ္မ  |  ေ + က + ္ + က → က္ကေ</string>
     <string name="guide_suggestions_title">Offline စာလုံးအကြံပြုချက် (Suggestions)</string>
     <string name="guide_suggestions_desc">Keyboard အပေါ်ဘားတွင် မြန်ဆန်သော 100% Offline မြန်မာနှင့် English စာလုံးအကြံပြုချက်များ ပြသပေးပါသည်။ ပိတ်ထားပါက အပေါ်ဘားတစ်ခုလုံး ပျောက်သွားပြီး Keyboard ပိုမိုကျစ်လျစ်သွားပါမည်။</string>
+    <string name="guide_local_memory_title">Local Word Memory (ကိုယ်ပိုင်စာလုံးမှတ်ဉာဏ်)</string>
+    <string name="guide_local_memory_desc">သင်အသုံးများသော မြန်မာနှင့် English စာလုံးများကို ဖုန်းအတွင်း၌သာ မှတ်သားပြီး အကြံပြုချက်တွင် ဦးစားပေးပြသပေးပါသည်။ Password များကို အလိုအလျောက် ချန်လှပ်ပြီး Settings တွင် စိတ်ကြိုက်ထည့်/ဖျက်နိုင်ပါသည်။</string>
 
     <string name="guide_section_gestures">ခလုတ်များ၊ Gesture နှင့် Emoji</string>
     <string name="guide_spacebar_cursor_title">Spacebar ဖြင့် Cursor ရွှေ့ခြင်း</string>
@@ -165,6 +222,8 @@
     <string name="guide_longpress_example">ဖိထား / နှစ်ချက်နှိပ်: တ → ဝ  |  ာ → ွ  |  ၊ → ။  |  ္ → သြော်</string>
     <string name="guide_emoji_title">Offline Emoji Picker</string>
     <string name="guide_emoji_desc">အောက်ဆုံးတန်းရှိ Emoji ခလုတ်ကို နှိပ်၍ မကြာသေးမီကသုံးထားသော Emoji များနှင့် အမျိုးအစား ၆ မျိုးကို အင်တာနက်မလိုဘဲ ရွေးချယ်အသုံးပြုနိုင်ပါသည်။ စာလုံးပြန်ရိုက်ရန် ကခ / ABC ကိုနှိပ်ပါ။</string>
+    <string name="guide_clipboard_title">Offline Clipboard နှင့် Pin စာသားများ</string>
+    <string name="guide_clipboard_desc">Keyboard အပေါ်ဘားရှိ Clipboard ခလုတ်ကိုနှိပ်၍ (သို့မဟုတ် Emoji ခလုတ်ကို ဖိထား၍) Copy ကူးထားသော စာသားများနှင့် Pin မှတ်ထားသော စာသားများကို တစ်ချက်တည်း Paste ချနိုင်ပါသည်။ Permission မလိုဘဲ 100% Offline အလုပ်လုပ်ပါသည်။</string>
     <string name="guide_lang_switch_title">ဘာသာစကားနှင့် သင်္ကေတ ပြောင်းခြင်း</string>
     <string name="guide_lang_switch_desc">ဘာသာစကားခလုတ် (🌐 EN / မြန်မာ) ကိုနှိပ်၍ မြန်မာနှင့် English ပြောင်းနိုင်ပြီး ဖိထားပါက အခြား Android Keyboard သို့ ပြောင်းနိုင်ပါသည်။ ဂဏန်းနှင့် သင်္ကေတများအတွက် ၁၂၃ / 123 ကိုနှိပ်ပါ။</string>
     <string name="guide_shift_backspace_title">Shift Lock နှင့် Backspace</string>
@@ -183,6 +242,8 @@
     <string name="guide_height_default_desc">ခလုတ်အမြင့် (အသေး / ပုံမှန် / အမြင့်)၊ ခလုတ်စာလုံးအရွယ်အစား (အသေး / အလတ် / အကြီး) နှင့် Keyboard ဖွင့်တိုင်း စတင်မည့် မြန်မာ သို့မဟုတ် English ဘာသာစကားကို စိတ်ကြိုက်ရွေးချယ်နိုင်ပါသည်။</string>
     <string name="guide_split_layout_title">Tablet နှင့် Foldable အတွက် Split Layout</string>
     <string name="guide_split_layout_desc">မျက်နှာပြင်ကျယ်သော စက်များတွင် လက်မဖြင့်ရိုက်ရလွယ်ကူစေရန် ဘယ်/ညာ ခွဲပြသပေးပါသည်။ Settings သို့မဟုတ် Keyboard အပေါ်ဘားမှ အမြန်အဖွင့်/အပိတ် လုပ်နိုင်ပါသည်။</string>
+    <string name="guide_custom_layout_title">ခလုတ်နေရာ စိတ်ကြိုက်ရွှေ့ခြင်း (Drag &amp; Drop)</string>
+    <string name="guide_custom_layout_desc">Settings ထဲရှိ ခလုတ်နေရာ စိတ်ကြိုက်ရွှေ့ရန် ကိုဖွင့်ပြီး မြန်မာခလုတ်များကို လက်ဖြင့်ဖိဆွဲ၍ သို့မဟုတ် နှစ်ချက်ရွေးနှိပ်၍ မိမိနှစ်သက်ရာနေရာသို့ လဲလှယ်နိုင်ပါသည်။ အချိန်မရွေး မူလအတိုင်း ပြန်ထားနိုင်ပါသည်။</string>
 
     <string name="guide_section_setup_privacy">Studio၊ Setup နှင့် Privacy</string>
     <string name="guide_setup_studio_title">Typing Studio နှင့် တပ်ဆင်ခြင်း</string>

@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.os.Build
 import android.os.UserManager
 import com.example.keyboard.EmojiCatalog
+import com.example.keyboard.MyanmarLayouts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,16 +24,127 @@ class KeyboardSettingsRepository private constructor(context: Context) {
     private val _recentEmojis = MutableStateFlow(readRecentEmojis())
     val recentEmojis: StateFlow<List<String>> = _recentEmojis.asStateFlow()
 
+    private val _clipboardItems = MutableStateFlow(readClipboardItems())
+    val clipboardItems: StateFlow<List<ClipboardItem>> = _clipboardItems.asStateFlow()
+
+    private val _learnedWords = MutableStateFlow(readLearnedWords())
+    val learnedWords: StateFlow<List<LearnedWord>> = _learnedWords.asStateFlow()
+
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == KEY_RECENT_EMOJIS) {
-            _recentEmojis.value = readRecentEmojis()
-        } else {
-            _settings.value = readSettings()
+        when (key) {
+            KEY_RECENT_EMOJIS -> _recentEmojis.value = readRecentEmojis()
+            KEY_CLIPBOARD_ITEMS -> _clipboardItems.value = readClipboardItems()
+            KEY_LEARNED_WORDS -> _learnedWords.value = readLearnedWords()
+            else -> _settings.value = readSettings()
         }
     }
 
     init {
         prefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    private fun readClipboardItems(): List<ClipboardItem> =
+        LocalMemoryCodec.decodeClipboardItems(prefs.getString(KEY_CLIPBOARD_ITEMS, null))
+
+    private fun saveClipboardItems(items: List<ClipboardItem>) {
+        val sorted = LocalMemoryCodec.sortClipboardItems(items)
+        _clipboardItems.value = sorted
+        val encoded = LocalMemoryCodec.encodeClipboardItems(sorted)
+        if (encoded.isEmpty()) {
+            prefs.edit().remove(KEY_CLIPBOARD_ITEMS).apply()
+        } else {
+            prefs.edit().putString(KEY_CLIPBOARD_ITEMS, encoded).apply()
+        }
+    }
+
+    fun captureClipboardText(
+        rawText: String,
+        pinned: Boolean = false,
+        respectToggle: Boolean = true
+    ) {
+        if (respectToggle && !_settings.value.clipboardHistoryEnabled) return
+        val cleaned = rawText.trim()
+        if (cleaned.isEmpty()) return
+        val bounded = if (cleaned.length > MAX_CLIP_CHARS) cleaned.take(MAX_CLIP_CHARS) else cleaned
+        val now = System.currentTimeMillis()
+        val current = _clipboardItems.value
+        val existing = current.firstOrNull { it.text == bounded }
+        val nextItem = ClipboardItem(
+            id = existing?.id ?: "${now}_${bounded.hashCode()}",
+            text = bounded,
+            pinned = existing?.pinned == true || pinned,
+            timestampMs = now
+        )
+        val remaining = current.filterNot { it.text == bounded }
+        val pinnedList = buildList {
+            if (nextItem.pinned) add(nextItem)
+            addAll(remaining.filter { it.pinned })
+        }.take(MAX_PINNED_CLIPS)
+        val unpinnedList = buildList {
+            if (!nextItem.pinned) add(nextItem)
+            addAll(remaining.filterNot { it.pinned })
+        }.take(MAX_UNPINNED_CLIPS)
+        saveClipboardItems(pinnedList + unpinnedList)
+    }
+
+    fun togglePinClipboardItem(id: String) {
+        val current = _clipboardItems.value
+        val updated = current.map { item ->
+            if (item.id == id) item.copy(pinned = !item.pinned) else item
+        }
+        saveClipboardItems(updated)
+    }
+
+    fun deleteClipboardItem(id: String) {
+        val updated = _clipboardItems.value.filterNot { it.id == id }
+        saveClipboardItems(updated)
+    }
+
+    fun clearUnpinnedClipboard() {
+        val pinnedOnly = _clipboardItems.value.filter { it.pinned }
+        saveClipboardItems(pinnedOnly)
+    }
+
+    fun clearAllClipboard() {
+        saveClipboardItems(emptyList())
+    }
+
+    private fun readLearnedWords(): List<LearnedWord> =
+        LocalMemoryCodec.decodeLearnedWords(prefs.getString(KEY_LEARNED_WORDS, null))
+
+    private fun saveLearnedWords(words: List<LearnedWord>) {
+        val sorted = LocalMemoryCodec.sortLearnedWords(words).take(MAX_LEARNED_WORDS)
+        _learnedWords.value = sorted
+        val encoded = LocalMemoryCodec.encodeLearnedWords(sorted)
+        if (encoded.isEmpty()) {
+            prefs.edit().remove(KEY_LEARNED_WORDS).apply()
+        } else {
+            prefs.edit().putString(KEY_LEARNED_WORDS, encoded).apply()
+        }
+    }
+
+    fun recordLearnedWord(rawWord: String, respectToggle: Boolean = true) {
+        if (respectToggle && !_settings.value.localWordMemoryEnabled) return
+        val normalized = LocalMemoryCodec.normalizeLearnableWord(rawWord) ?: return
+        val now = System.currentTimeMillis()
+        val current = _learnedWords.value
+        val existing = current.firstOrNull { it.word == normalized }
+        val nextWord = if (existing != null) {
+            existing.copy(count = (existing.count + 1).coerceAtMost(9999), lastUsedMs = now)
+        } else {
+            LearnedWord(word = normalized, count = 1, lastUsedMs = now)
+        }
+        val updated = listOf(nextWord) + current.filterNot { it.word == normalized }
+        saveLearnedWords(updated)
+    }
+
+    fun deleteLearnedWord(word: String) {
+        val updated = _learnedWords.value.filterNot { it.word == word }
+        saveLearnedWords(updated)
+    }
+
+    fun clearLearnedWords() {
+        saveLearnedWords(emptyList())
     }
 
     private fun readRecentEmojis(): List<String> {
@@ -72,7 +184,10 @@ class KeyboardSettingsRepository private constructor(context: Context) {
         keyHeight = KeyHeightOption.fromId(prefs.getString(KEY_HEIGHT, KeyHeightOption.STANDARD.id)),
         keyFontSize = KeyFontSizeOption.fromId(prefs.getString(KEY_FONT_SIZE, KeyFontSizeOption.MEDIUM.id)),
         defaultLanguage = KeyboardLanguage.fromId(prefs.getString(KEY_DEFAULT_LANG, KeyboardLanguage.MYANMAR.id)),
-        splitOnWideScreens = prefs.getBoolean(KEY_SPLIT_WIDE, true)
+        splitOnWideScreens = prefs.getBoolean(KEY_SPLIT_WIDE, true),
+        customMyanmarOrder = MyanmarLayouts.parseCustomOrder(prefs.getString(KEY_CUSTOM_MYANMAR_ORDER, null)),
+        clipboardHistoryEnabled = prefs.getBoolean(KEY_CLIPBOARD_ENABLED, true),
+        localWordMemoryEnabled = prefs.getBoolean(KEY_WORD_MEMORY_ENABLED, true)
     )
 
     fun setAppLanguage(language: AppLanguage) {
@@ -131,6 +246,27 @@ class KeyboardSettingsRepository private constructor(context: Context) {
         prefs.edit().putBoolean(KEY_SPLIT_WIDE, enabled).apply()
     }
 
+    fun setCustomMyanmarOrder(order: List<Int>) {
+        val serialized = MyanmarLayouts.serializeCustomOrder(order)
+        if (serialized.isEmpty()) {
+            prefs.edit().remove(KEY_CUSTOM_MYANMAR_ORDER).apply()
+        } else {
+            prefs.edit().putString(KEY_CUSTOM_MYANMAR_ORDER, serialized).apply()
+        }
+    }
+
+    fun resetCustomMyanmarOrder() {
+        prefs.edit().remove(KEY_CUSTOM_MYANMAR_ORDER).apply()
+    }
+
+    fun setClipboardHistoryEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CLIPBOARD_ENABLED, enabled).apply()
+    }
+
+    fun setLocalWordMemoryEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_WORD_MEMORY_ENABLED, enabled).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "myankey_keyboard_prefs"
         private const val KEY_APP_LANG = "app_lang"
@@ -147,9 +283,18 @@ class KeyboardSettingsRepository private constructor(context: Context) {
         private const val KEY_FONT_SIZE = "key_font_size"
         private const val KEY_DEFAULT_LANG = "default_lang"
         private const val KEY_SPLIT_WIDE = "split_wide"
+        private const val KEY_CUSTOM_MYANMAR_ORDER = "custom_myanmar_order"
+        private const val KEY_CLIPBOARD_ENABLED = "clipboard_history_enabled"
+        private const val KEY_WORD_MEMORY_ENABLED = "local_word_memory_enabled"
+        private const val KEY_CLIPBOARD_ITEMS = "clipboard_items_v1"
+        private const val KEY_LEARNED_WORDS = "learned_words_v1"
         private const val KEY_RECENT_EMOJIS = "recent_emojis"
         private const val EMOJI_SEP = "\u001F"
         private const val MAX_RECENT_EMOJIS = 32
+        private const val MAX_PINNED_CLIPS = 15
+        private const val MAX_UNPINNED_CLIPS = 20
+        private const val MAX_CLIP_CHARS = 1500
+        private const val MAX_LEARNED_WORDS = 250
 
         @Volatile
         private var instance: KeyboardSettingsRepository? = null

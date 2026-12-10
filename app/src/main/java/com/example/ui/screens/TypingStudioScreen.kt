@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.ClipboardItem
 import com.example.data.KeyboardSettings
 import com.example.data.TypingStyle
 import com.example.ime.ImeStatus
@@ -68,9 +69,17 @@ fun TypingStudioScreen(
     studioState: StudioUiState,
     settings: KeyboardSettings,
     recentEmojis: List<String>,
+    clipboardItems: List<ClipboardItem>,
     imeStatus: ImeStatus,
     onModeChange: (KeyboardMode, Boolean) -> Unit,
     onBuiltInCommit: (String) -> Unit,
+    onBuiltInPasteClipboard: (String) -> Unit,
+    onCaptureClipboard: (String) -> Unit,
+    onTogglePinClipboard: (String) -> Unit,
+    onDeleteClipboard: (String) -> Unit,
+    onClearUnpinnedClipboard: () -> Unit,
+    onSyncClipboard: () -> Unit,
+    onEnableClipboardHistory: () -> Unit,
     onBuiltInReplaceLastCommit: (String) -> Unit,
     onEmojiPicked: (String) -> Unit,
     onBuiltInMoveCursor: (Int) -> Unit,
@@ -283,6 +292,7 @@ fun TypingStudioScreen(
                                     )
                                     if (cleanText.isNotEmpty()) {
                                         clipboard.setText(AnnotatedString(cleanText))
+                                        onCaptureClipboard(cleanText)
                                         onCopiedMessage(copiedToast)
                                     }
                                 },
@@ -383,10 +393,17 @@ fun TypingStudioScreen(
                 settings = settings,
                 suggestions = studioState.suggestions,
                 recentEmojis = recentEmojis,
+                clipboardItems = clipboardItems,
                 applyNavigationBarPadding = false,
                 isCompactHeight = isCompactHeight,
                 onModeChange = onModeChange,
                 onCommitText = onBuiltInCommit,
+                onPasteClipboardItem = onBuiltInPasteClipboard,
+                onTogglePinClipboardItem = onTogglePinClipboard,
+                onDeleteClipboardItem = onDeleteClipboard,
+                onClearUnpinnedClipboard = onClearUnpinnedClipboard,
+                onSyncClipboard = onSyncClipboard,
+                onEnableClipboardHistory = onEnableClipboardHistory,
                 onReplaceLastCommit = onBuiltInReplaceLastCommit,
                 onEmojiPicked = onEmojiPicked,
                 onMoveCursor = onBuiltInMoveCursor,

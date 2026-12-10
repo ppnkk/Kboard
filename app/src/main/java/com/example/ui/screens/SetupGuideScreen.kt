@@ -47,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ime.ImeStatus
-import com.example.ui.components.SupportDonationCard
 import com.example.ui.theme.MyanmarFontFamily
 
 @Composable
@@ -55,7 +54,6 @@ fun SetupGuideScreen(
     imeStatus: ImeStatus,
     onOpenImeSettings: () -> Unit,
     onOpenImePicker: () -> Unit,
-    onCopiedMessage: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -227,15 +225,6 @@ fun SetupGuideScreen(
                 title = stringResource(R.string.tip_patsint_title),
                 description = stringResource(R.string.tip_patsint_desc)
             )
-
-            Text(
-                text = stringResource(R.string.settings_support_section),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-
-            SupportDonationCard(onCopiedMessage = onCopiedMessage)
 
             Spacer(modifier = Modifier.height(8.dp))
         }

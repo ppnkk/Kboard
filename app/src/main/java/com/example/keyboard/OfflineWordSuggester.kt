@@ -99,40 +99,72 @@ object OfflineWordSuggester {
             .replace(MyanmarUnicodeEngine.PENDING_MARKER.toString(), "")
     }
 
+    fun isWordBoundaryDelimiter(incoming: String): Boolean {
+        if (incoming.isEmpty()) return false
+        return incoming.all { ch ->
+            ch.isWhitespace() || ch == '\u104A' || ch == '\u104B' || ch in ",.!?;:()[]\"'"
+        }
+    }
+
+    /**
+     * Extracts the word immediately before a newly typed delimiter so it can be remembered locally.
+     */
+    fun extractCompletedWord(textBeforeDelimiter: String): String {
+        return extractCurrentToken(textBeforeDelimiter)
+    }
+
+    private fun isMyanmarWord(word: String): Boolean =
+        word.any { it in '\u1000'..'\u109F' }
+
     fun suggest(
         textBeforeCursor: String,
         isMyanmarMode: Boolean,
+        learnedWords: List<com.example.data.LearnedWord> = emptyList(),
         maxResults: Int = 6
     ): List<String> {
         val token = extractCurrentToken(textBeforeCursor)
+        val filteredLearned = learnedWords
+            .asSequence()
+            .map { it.word }
+            .filter { word -> if (isMyanmarMode) isMyanmarWord(word) else !isMyanmarWord(word) }
+
         if (token.isEmpty()) {
-            return if (isMyanmarMode) defaultMyanmarSuggestions.take(maxResults)
-            else defaultEnglishSuggestions.take(maxResults)
+            val frequentLearned = learnedWords
+                .asSequence()
+                .filter { it.count >= 2 }
+                .map { it.word }
+                .filter { word -> if (isMyanmarMode) isMyanmarWord(word) else !isMyanmarWord(word) }
+                .take(3)
+                .toList()
+            val defaults = if (isMyanmarMode) defaultMyanmarSuggestions else defaultEnglishSuggestions
+            return (frequentLearned + defaults).distinct().take(maxResults)
         }
 
         return if (isMyanmarMode) {
-            myanmarDictionary
+            val learnedPrefix = filteredLearned
+                .filter { it.startsWith(token) && it != token }
+            val dictPrefix = myanmarDictionary
                 .asSequence()
                 .filter { it.startsWith(token) && it != token }
-                .take(maxResults)
-                .toList()
-                .ifEmpty {
-                    // Fallback to substring matches for convenience
-                    myanmarDictionary
-                        .asSequence()
-                        .filter { it.contains(token) && it != token }
-                        .take(maxResults)
-                        .toList()
-                }
+            val prefixMatches = (learnedPrefix + dictPrefix).distinct().take(maxResults).toList()
+            if (prefixMatches.isNotEmpty()) {
+                prefixMatches
+            } else {
+                val learnedSub = filteredLearned.filter { it.contains(token) && it != token }
+                val dictSub = myanmarDictionary.asSequence().filter { it.contains(token) && it != token }
+                (learnedSub + dictSub).distinct().take(maxResults).toList()
+            }
         } else {
             val lower = token.lowercase()
             val capitalize = token.firstOrNull()?.isUpperCase() == true
-            englishDictionary
+            val learnedPrefix = filteredLearned
+                .filter { it.lowercase().startsWith(lower) && it.lowercase() != lower }
+                .map { word -> if (capitalize) word.replaceFirstChar { it.uppercase() } else word }
+            val dictPrefix = englishDictionary
                 .asSequence()
                 .filter { it.startsWith(lower) && it != lower }
                 .map { word -> if (capitalize) word.replaceFirstChar { it.uppercase() } else word }
-                .take(maxResults)
-                .toList()
+            (learnedPrefix + dictPrefix).distinctBy { it.lowercase() }.take(maxResults).toList()
         }
     }
 }

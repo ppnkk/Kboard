@@ -180,5 +180,11 @@ data class KeyboardSettings(
     val keyHeight: KeyHeightOption = KeyHeightOption.STANDARD,
     val keyFontSize: KeyFontSizeOption = KeyFontSizeOption.MEDIUM,
     val defaultLanguage: KeyboardLanguage = KeyboardLanguage.MYANMAR,
-    val splitOnWideScreens: Boolean = true
-)
+    val splitOnWideScreens: Boolean = true,
+    val customMyanmarOrder: List<Int> = emptyList(),
+    val clipboardHistoryEnabled: Boolean = true,
+    val localWordMemoryEnabled: Boolean = true
+) {
+    val hasCustomMyanmarLayout: Boolean
+        get() = customMyanmarOrder.isNotEmpty()
+}

@@ -23,7 +23,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,22 +54,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.AppLanguage
+import com.example.data.ClipboardItem
 import com.example.data.HapticStrength
 import com.example.data.KeyFontSizeOption
 import com.example.data.KeyHeightOption
 import com.example.data.KeyboardLanguage
 import com.example.data.KeyboardSettings
 import com.example.data.KeyboardThemeOption
+import com.example.data.LearnedWord
 import com.example.data.SecondaryKeyGesture
 import com.example.data.TypingStyle
 import com.example.keyboard.HapticFeedbackService
 import com.example.keyboard.KeyHapticStyle
-import com.example.ui.components.SupportDonationCard
 import com.example.ui.theme.MyanmarFontFamily
 
 @Composable
 fun SettingsScreen(
     settings: KeyboardSettings,
+    clipboardItems: List<ClipboardItem>,
+    learnedWords: List<LearnedWord>,
     onSelectAppLanguage: (AppLanguage) -> Unit,
     onSelectTheme: (KeyboardThemeOption) -> Unit,
     onToggleAutoOrderCorrection: (Boolean) -> Unit,
@@ -82,17 +87,64 @@ fun SettingsScreen(
     onSelectKeyFontSize: (KeyFontSizeOption) -> Unit,
     onSelectDefaultLanguage: (KeyboardLanguage) -> Unit,
     onToggleSplitWide: (Boolean) -> Unit,
-    onCopiedMessage: (String) -> Unit,
+    onUpdateCustomMyanmarOrder: (List<Int>) -> Unit,
+    onResetCustomMyanmarOrder: () -> Unit,
+    onToggleClipboardHistory: (Boolean) -> Unit,
+    onToggleLocalWordMemory: (Boolean) -> Unit,
+    onAddPinnedClip: (String) -> Unit,
+    onSyncClipboard: () -> Unit,
+    onTogglePinClipboard: (String) -> Unit,
+    onDeleteClipboard: (String) -> Unit,
+    onClearUnpinnedClipboard: () -> Unit,
+    onClearAllClipboard: () -> Unit,
+    onAddLearnedWord: (String) -> Boolean,
+    onDeleteLearnedWord: (String) -> Unit,
+    onClearLearnedWords: () -> Unit,
+    onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val view = LocalView.current
     val hapticService = remember(context) { HapticFeedbackService.getInstance(context) }
     var showUserGuide by rememberSaveable { mutableStateOf(false) }
+    var showLayoutEditor by rememberSaveable { mutableStateOf(false) }
+    var showLocalMemory by rememberSaveable { mutableStateOf(false) }
 
     if (showUserGuide) {
         UserGuideScreen(
             onBack = { showUserGuide = false },
+            modifier = modifier
+        )
+        return
+    }
+
+    if (showLayoutEditor) {
+        KeyLayoutEditorScreen(
+            settings = settings,
+            onUpdateCustomOrder = onUpdateCustomMyanmarOrder,
+            onResetCustomOrder = onResetCustomMyanmarOrder,
+            onShowMessage = onShowMessage,
+            onBack = { showLayoutEditor = false },
+            modifier = modifier
+        )
+        return
+    }
+
+    if (showLocalMemory) {
+        LocalMemoryScreen(
+            clipboardItems = clipboardItems,
+            learnedWords = learnedWords,
+            onAddPinnedClip = onAddPinnedClip,
+            onSyncClipboard = onSyncClipboard,
+            onTogglePinClipboard = onTogglePinClipboard,
+            onDeleteClipboard = onDeleteClipboard,
+            onClearUnpinnedClipboard = onClearUnpinnedClipboard,
+            onClearAllClipboard = onClearAllClipboard,
+            onAddLearnedWord = onAddLearnedWord,
+            onDeleteLearnedWord = onDeleteLearnedWord,
+            onClearLearnedWords = onClearLearnedWords,
+            onShowMessage = onShowMessage,
+            onBack = { showLocalMemory = false },
             modifier = modifier
         )
         return
@@ -465,6 +517,97 @@ fun SettingsScreen(
                 }
             }
 
+            // Offline Clipboard & Local Memory Section
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_local_memory_section),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column {
+                        SettingSwitchRow(
+                            title = stringResource(R.string.setting_clipboard_history_title),
+                            subtitle = stringResource(R.string.setting_clipboard_history_desc),
+                            checked = settings.clipboardHistoryEnabled,
+                            onCheckedChange = onToggleClipboardHistory,
+                            tag = "switch_clipboard_history"
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        SettingSwitchRow(
+                            title = stringResource(R.string.setting_local_word_memory_title),
+                            subtitle = stringResource(R.string.setting_local_word_memory_desc),
+                            checked = settings.localWordMemoryEnabled,
+                            onCheckedChange = onToggleLocalWordMemory,
+                            tag = "switch_local_word_memory"
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showLocalMemory = true }
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .testTag("open_local_memory_row"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.ContentPaste,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.setting_manage_local_memory_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.setting_manage_local_memory_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Text(
+                                    text = "${clipboardItems.size} · ${learnedWords.size}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
             // Layout & Feel Selectors
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
@@ -610,19 +753,76 @@ fun SettingsScreen(
                             onCheckedChange = onToggleSplitWide,
                             tag = "switch_split_wide"
                         )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showLayoutEditor = true }
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .testTag("open_key_layout_editor_row"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DragIndicator,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.setting_custom_layout_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.setting_custom_layout_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (settings.hasCustomMyanmarLayout) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                }
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (settings.hasCustomMyanmarLayout) R.string.custom_layout_badge_custom
+                                        else R.string.custom_layout_badge_default
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (settings.hasCustomMyanmarLayout) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
-            }
-
-            // Optional Support / Donation Section (KPay)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.settings_support_section),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                SupportDonationCard(onCopiedMessage = onCopiedMessage)
             }
 
             Spacer(modifier = Modifier.height(12.dp))

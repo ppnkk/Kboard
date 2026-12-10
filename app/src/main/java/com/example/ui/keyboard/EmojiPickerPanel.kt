@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,6 +77,7 @@ internal fun EmojiPickerPanel(
     onMoveCursor: (Int) -> Unit,
     onBackspace: () -> Unit,
     onCloseEmoji: () -> Unit,
+    onOpenClipboard: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     // Tab 0 = Recent, Tabs 1..N = EmojiCatalog.categories
@@ -149,6 +151,31 @@ internal fun EmojiPickerPanel(
                             maxLines = 1
                         )
                     }
+                }
+            }
+            if (onOpenClipboard != null) {
+                val clipCd = stringResource(R.string.cd_key_clipboard)
+                Box(
+                    modifier = Modifier
+                        .size(if (isCompactHeight) 32.dp else 36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            triggerHaptic(KeyHapticStyle.MODIFIER_TAP)
+                            onOpenClipboard()
+                        }
+                        .semantics {
+                            contentDescription = clipCd
+                            role = Role.Button
+                        }
+                        .testTag("emoji_switch_to_clipboard"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ContentPaste,
+                        contentDescription = null,
+                        tint = palette.actionKeyBackground,
+                        modifier = Modifier.size(if (isCompactHeight) 18.dp else 20.dp)
+                    )
                 }
             }
         }
