@@ -190,81 +190,86 @@ class KeyboardSettingsRepository private constructor(context: Context) {
         localWordMemoryEnabled = prefs.getBoolean(KEY_WORD_MEMORY_ENABLED, true)
     )
 
-    fun setAppLanguage(language: AppLanguage) {
-        prefs.edit().putString(KEY_APP_LANG, language.id).apply()
+    private fun editSettings(block: SharedPreferences.Editor.() -> Unit) {
+        prefs.edit().apply(block).apply()
+        _settings.value = readSettings()
     }
 
-    fun setTheme(option: KeyboardThemeOption) {
-        prefs.edit().putString(KEY_THEME, option.id).apply()
+    fun setAppLanguage(language: AppLanguage) = editSettings {
+        putString(KEY_APP_LANG, language.id)
     }
 
-    fun setAutoOrderCorrection(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_AUTO_ORDER_CORRECTION, enabled).apply()
+    fun setTheme(option: KeyboardThemeOption) = editSettings {
+        putString(KEY_THEME, option.id)
     }
 
-    fun setTypingStyle(style: TypingStyle) {
-        prefs.edit().putString(KEY_TYPING_STYLE, style.id).apply()
+    fun setAutoOrderCorrection(enabled: Boolean) = editSettings {
+        putBoolean(KEY_AUTO_ORDER_CORRECTION, enabled)
     }
 
-    fun setSecondaryKeyGesture(gesture: SecondaryKeyGesture) {
-        prefs.edit().putString(KEY_SECONDARY_GESTURE, gesture.id).apply()
+    fun setTypingStyle(style: TypingStyle) = editSettings {
+        putString(KEY_TYPING_STYLE, style.id)
     }
 
-    fun setShowSuggestions(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SHOW_SUGGESTIONS, enabled).apply()
+    fun setSecondaryKeyGesture(gesture: SecondaryKeyGesture) = editSettings {
+        putString(KEY_SECONDARY_GESTURE, gesture.id)
     }
 
-    fun setShowNumberRow(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SHOW_NUMBER_ROW, enabled).apply()
+    fun setShowSuggestions(enabled: Boolean) = editSettings {
+        putBoolean(KEY_SHOW_SUGGESTIONS, enabled)
     }
 
-    fun setShowHintLabels(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SHOW_HINTS, enabled).apply()
+    fun setShowNumberRow(enabled: Boolean) = editSettings {
+        putBoolean(KEY_SHOW_NUMBER_ROW, enabled)
     }
 
-    fun setHapticFeedback(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_HAPTIC, enabled).apply()
+    fun setShowHintLabels(enabled: Boolean) = editSettings {
+        putBoolean(KEY_SHOW_HINTS, enabled)
     }
 
-    fun setHapticStrength(strength: HapticStrength) {
-        prefs.edit().putString(KEY_HAPTIC_STRENGTH, strength.id).apply()
+    fun setHapticFeedback(enabled: Boolean) = editSettings {
+        putBoolean(KEY_HAPTIC, enabled)
     }
 
-    fun setKeyHeight(option: KeyHeightOption) {
-        prefs.edit().putString(KEY_HEIGHT, option.id).apply()
+    fun setHapticStrength(strength: HapticStrength) = editSettings {
+        putString(KEY_HAPTIC_STRENGTH, strength.id)
     }
 
-    fun setKeyFontSize(option: KeyFontSizeOption) {
-        prefs.edit().putString(KEY_FONT_SIZE, option.id).apply()
+    fun setKeyHeight(option: KeyHeightOption) = editSettings {
+        putString(KEY_HEIGHT, option.id)
     }
 
-    fun setDefaultLanguage(language: KeyboardLanguage) {
-        prefs.edit().putString(KEY_DEFAULT_LANG, language.id).apply()
+    fun setKeyFontSize(option: KeyFontSizeOption) = editSettings {
+        putString(KEY_FONT_SIZE, option.id)
     }
 
-    fun setSplitOnWideScreens(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SPLIT_WIDE, enabled).apply()
+    fun setDefaultLanguage(language: KeyboardLanguage) = editSettings {
+        putString(KEY_DEFAULT_LANG, language.id)
     }
 
-    fun setCustomMyanmarOrder(order: List<Int>) {
+    fun setSplitOnWideScreens(enabled: Boolean) = editSettings {
+        putBoolean(KEY_SPLIT_WIDE, enabled)
+    }
+
+    fun setCustomMyanmarOrder(order: List<Int>) = editSettings {
         val serialized = MyanmarLayouts.serializeCustomOrder(order)
         if (serialized.isEmpty()) {
-            prefs.edit().remove(KEY_CUSTOM_MYANMAR_ORDER).apply()
+            remove(KEY_CUSTOM_MYANMAR_ORDER)
         } else {
-            prefs.edit().putString(KEY_CUSTOM_MYANMAR_ORDER, serialized).apply()
+            putString(KEY_CUSTOM_MYANMAR_ORDER, serialized)
         }
     }
 
-    fun resetCustomMyanmarOrder() {
-        prefs.edit().remove(KEY_CUSTOM_MYANMAR_ORDER).apply()
+    fun resetCustomMyanmarOrder() = editSettings {
+        remove(KEY_CUSTOM_MYANMAR_ORDER)
     }
 
-    fun setClipboardHistoryEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_CLIPBOARD_ENABLED, enabled).apply()
+    fun setClipboardHistoryEnabled(enabled: Boolean) = editSettings {
+        putBoolean(KEY_CLIPBOARD_ENABLED, enabled)
     }
 
-    fun setLocalWordMemoryEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_WORD_MEMORY_ENABLED, enabled).apply()
+    fun setLocalWordMemoryEnabled(enabled: Boolean) = editSettings {
+        putBoolean(KEY_WORD_MEMORY_ENABLED, enabled)
     }
 
     companion object {

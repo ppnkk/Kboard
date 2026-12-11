@@ -6,7 +6,9 @@ import android.content.Intent
 import android.content.res.AssetManager
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.os.Build
 import android.os.Bundle
+import android.os.LocaleList
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -133,8 +135,12 @@ fun MyanKeyApp(
     val onBackPressedDispatcherOwner = LocalOnBackPressedDispatcherOwner.current
 
     val localizedConfiguration = remember(baseConfiguration, settings.appLanguage) {
+        val targetLocale = Locale.forLanguageTag(settings.appLanguage.languageTag)
         Configuration(baseConfiguration).apply {
-            setLocale(Locale.forLanguageTag(settings.appLanguage.languageTag))
+            setLocale(targetLocale)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                setLocales(LocaleList(targetLocale))
+            }
         }
     }
     val localizedContext = remember(activityContext, localizedConfiguration) {

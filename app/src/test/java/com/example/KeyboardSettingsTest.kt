@@ -168,5 +168,16 @@ class KeyboardSettingsTest {
         assertFalse(OfflineWordSuggester.isWordBoundaryDelimiter("က"))
         assertEquals("မင်္ဂလာပါ", OfflineWordSuggester.extractCompletedWord("နေကောင်းလား မင်္ဂလာပါ"))
     }
+
+    @Test
+    fun languageSwitchKeyExistsAndHasExpectedLabelAcrossAllModes() {
+        for (mode in KeyboardMode.entries) {
+            val bottomRow = MyanmarLayouts.rowsFor(mode, showNumberRow = false).last()
+            val switchKey = bottomRow.firstOrNull { it.actionType == KeyActionType.SWITCH_LANGUAGE }
+            assertTrue("Missing SWITCH_LANGUAGE key in $mode", switchKey != null)
+            val expectedLabel = if (mode.isMyanmar) "EN" else "မြန်"
+            assertEquals(expectedLabel, switchKey?.label)
+        }
+    }
 }
 

@@ -8,6 +8,8 @@ import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.InputMethodSubtype
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
@@ -84,6 +86,8 @@ class MyanmarInputMethodService :
     private var isSystemDark by mutableStateOf(false)
     private var isLandscape by mutableStateOf(false)
     private var isSensitiveField by mutableStateOf(false)
+    private var sessionLanguage: KeyboardLanguage? = null
+    private var lastObservedDefaultLanguage: KeyboardLanguage? = null
     private var lastCommitSnapshot: LastCommitSnapshot? = null
 
     override fun onCreate() {
@@ -98,7 +102,10 @@ class MyanmarInputMethodService :
         }
         isSystemDark = isNightModeActive(resources.configuration)
         isLandscape = isLandscapeOrientation(resources.configuration)
-        keyboardMode = defaultModeFromSettings()
+        lastObservedDefaultLanguage = settingsRepository.settings.value.defaultLanguage
+        val initialLang = resolveCurrentSubtypeLanguage() ?: settingsRepository.settings.value.defaultLanguage
+        sessionLanguage = initialLang
+        keyboardMode = modeForLanguage(initialLang)
         refreshSuggestions()
     }
 
@@ -139,6 +146,13 @@ class MyanmarInputMethodService :
                         onModeChange = { nextMode, locked ->
                             keyboardMode = nextMode
                             shiftLocked = locked
+                            if (!nextMode.isSymbols) {
+                                sessionLanguage = if (nextMode.isMyanmar) {
+                                    KeyboardLanguage.MYANMAR
+                                } else {
+                                    KeyboardLanguage.ENGLISH
+                                }
+                            }
                             lastCommitSnapshot = null
                             refreshSuggestions()
                         },
@@ -194,8 +208,13 @@ class MyanmarInputMethodService :
                             settingsRepository.setSplitOnWideScreens(split)
                         },
                         onLanguageSwitchLongPress = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                                switchToNextInputMethod(false)
+                            val switched = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                runCatching { switchToNextInputMethod(false) }.getOrDefault(false)
+                            } else {
+                                false
+                            }
+                            if (!switched) {
+                                ImeStatusHelper.showInputMethodPicker(this@MyanmarInputMethodService)
                             }
                         }
                     )
@@ -204,6 +223,25 @@ class MyanmarInputMethodService :
         }.also { createdView ->
             activeInputView = createdView
         }
+    }
+
+    override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype?) {
+        super.onCurrentInputMethodSubtypeChanged(newSubtype)
+        val subtypeLang = resolveLanguageFromSubtype(newSubtype) ?: return
+        applyLanguageSelection(subtypeLang)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (isHardwareLanguageToggleEvent(keyCode, event)) {
+            val nextLang = if (keyboardMode.isMyanmar) {
+                KeyboardLanguage.ENGLISH
+            } else {
+                KeyboardLanguage.MYANMAR
+            }
+            applyLanguageSelection(nextLang)
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
@@ -215,13 +253,33 @@ class MyanmarInputMethodService :
 
         enterAction = mapEnterAction(info)
         val passwordField = isPasswordInput(info)
+        val asciiPreferredField = isAsciiPreferredInput(info)
         val noLearning = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
         isSensitiveField = passwordField || noLearning
 
-        keyboardMode = when (info?.inputType?.and(InputType.TYPE_MASK_CLASS)) {
-            InputType.TYPE_CLASS_NUMBER,
-            InputType.TYPE_CLASS_PHONE -> KeyboardMode.SYMBOLS_LATIN
-            else -> if (passwordField) KeyboardMode.ENGLISH_LOWER else defaultModeFromSettings()
+        // If user explicitly changed Default Language in Settings, honor the new choice
+        val currentDefault = settingsRepository.settings.value.defaultLanguage
+        if (lastObservedDefaultLanguage != currentDefault) {
+            lastObservedDefaultLanguage = currentDefault
+            sessionLanguage = currentDefault
+        }
+
+        val inputClass = info?.inputType?.and(InputType.TYPE_MASK_CLASS)
+        keyboardMode = when {
+            inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE -> {
+                KeyboardMode.SYMBOLS_LATIN
+            }
+            passwordField || asciiPreferredField -> {
+                KeyboardMode.ENGLISH_LOWER
+            }
+            restarting -> {
+                // Keep the user's currently active Myanmar/English mode across Samsung/PC input restarts
+                keyboardMode
+            }
+            else -> {
+                val activeLang = sessionLanguage ?: resolveCurrentSubtypeLanguage() ?: currentDefault
+                modeForLanguage(activeLang)
+            }
         }
         shiftLocked = false
         lastCommitSnapshot = null
@@ -306,11 +364,61 @@ class MyanmarInputMethodService :
         }
     }
 
-    private fun defaultModeFromSettings(): KeyboardMode {
-        return when (settingsRepository.settings.value.defaultLanguage) {
-            KeyboardLanguage.MYANMAR -> KeyboardMode.MYANMAR_BASE
-            KeyboardLanguage.ENGLISH -> KeyboardMode.ENGLISH_LOWER
+    private fun isAsciiPreferredInput(info: EditorInfo?): Boolean {
+        if (info == null) return false
+        val inputType = info.inputType
+        val clazz = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        return clazz == InputType.TYPE_CLASS_TEXT && (
+            variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
+                variation == InputType.TYPE_TEXT_VARIATION_URI
+            )
+    }
+
+    private fun modeForLanguage(language: KeyboardLanguage): KeyboardMode = when (language) {
+        KeyboardLanguage.MYANMAR -> KeyboardMode.MYANMAR_BASE
+        KeyboardLanguage.ENGLISH -> KeyboardMode.ENGLISH_LOWER
+    }
+
+    private fun applyLanguageSelection(language: KeyboardLanguage) {
+        sessionLanguage = language
+        keyboardMode = modeForLanguage(language)
+        shiftLocked = false
+        lastCommitSnapshot = null
+        refreshSuggestions()
+    }
+
+    private fun resolveCurrentSubtypeLanguage(): KeyboardLanguage? {
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager ?: return null
+        return resolveLanguageFromSubtype(imm.currentInputMethodSubtype)
+    }
+
+    private fun resolveLanguageFromSubtype(subtype: InputMethodSubtype?): KeyboardLanguage? {
+        if (subtype == null) return null
+        val tag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            subtype.languageTag.orEmpty()
+        } else {
+            ""
         }
+        @Suppress("DEPRECATION")
+        val localeStr = tag.ifBlank { subtype.locale.orEmpty() }.lowercase()
+        return when {
+            localeStr.startsWith("en") -> KeyboardLanguage.ENGLISH
+            localeStr.startsWith("my") -> KeyboardLanguage.MYANMAR
+            else -> null
+        }
+    }
+
+    private fun isHardwareLanguageToggleEvent(keyCode: Int, event: KeyEvent?): Boolean {
+        if (event == null || event.repeatCount > 0) return false
+        if (keyCode == KeyEvent.KEYCODE_LANGUAGE_SWITCH) return true
+        if (keyCode == KeyEvent.KEYCODE_SPACE &&
+            (event.isCtrlPressed || event.isShiftPressed || event.isMetaPressed)
+        ) {
+            return true
+        }
+        return false
     }
 
     private fun syncClipboardIfAllowed() {

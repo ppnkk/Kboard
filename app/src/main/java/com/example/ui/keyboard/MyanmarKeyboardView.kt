@@ -72,6 +72,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
@@ -371,6 +372,17 @@ fun MyanmarKeyboardView(
                             doubleTapResetSeq += 1L
                             triggerHaptic(KeyHapticStyle.KEY_TAP)
                             onSuggestionClick(word)
+                        },
+                        onToggleLanguage = {
+                            doubleTapResetSeq += 1L
+                            activePreview = null
+                            triggerHaptic(KeyHapticStyle.MODIFIER_TAP)
+                            val next = if (mode.isMyanmar) {
+                                KeyboardMode.ENGLISH_LOWER
+                            } else {
+                                KeyboardMode.MYANMAR_BASE
+                            }
+                            onModeChange(next, false)
                         },
                         onOpenClipboard = {
                             doubleTapResetSeq += 1L
@@ -672,7 +684,7 @@ private fun KeyRowsGrid(
                                         lastCharTapToken = null
                                         lastCharTapMs = 0L
                                         triggerHaptic(KeyHapticStyle.LONG_PRESS)
-                                        onReplaceLastCommit(altOutput!!)
+                                        onReplaceLastCommit(altOutput)
                                         if (mode.isShifted && !shiftLocked) {
                                             val unshifted = if (mode == KeyboardMode.MYANMAR_SHIFT) {
                                                 KeyboardMode.MYANMAR_BASE
@@ -1056,6 +1068,7 @@ private fun TopKeyboardStrip(
     isCompactHeight: Boolean,
     palette: KeyboardPalette,
     onSuggestionClick: (String) -> Unit,
+    onToggleLanguage: () -> Unit,
     onOpenClipboard: () -> Unit,
     onToggleSplit: (() -> Unit)?
 ) {
@@ -1105,6 +1118,49 @@ private fun TopKeyboardStrip(
                         )
                     }
                 }
+            }
+        }
+
+        Spacer(modifier = Modifier.width(4.dp))
+
+        val switchLangLabel = if (isMyanmar) "EN" else "မြန်"
+        val switchLangCd = stringResource(R.string.cd_key_language)
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = palette.modifierKeyBackground,
+            border = BorderStroke(0.5.dp, palette.keyBorder.copy(alpha = 0.7f)),
+            modifier = Modifier
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onToggleLanguage)
+                .semantics {
+                    contentDescription = switchLangCd
+                    role = Role.Button
+                }
+                .testTag("top_language_toggle_button")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Language,
+                    contentDescription = null,
+                    tint = palette.modifierKeyText,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = switchLangLabel,
+                    color = palette.modifierKeyText,
+                    style = TextStyle(
+                        fontFamily = if (switchLangLabel == "မြန်") MyanmarFontFamily else PlusJakartaFontFamily,
+                        fontSize = if (isCompactHeight) 11.5.sp else 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    maxLines = 1
+                )
             }
         }
 
@@ -1260,6 +1316,10 @@ private fun KeyCap(
             .semantics {
                 contentDescription = a11yDescription
                 role = Role.Button
+                onClick {
+                    latestKeyTap()
+                    true
+                }
             }
             .testTag(tagName)
             .shadow(
@@ -1284,6 +1344,7 @@ private fun KeyCap(
             ) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
                     isPressed = true
                     showKeyPreview(keySpec.label)
                     latestPressHaptic()
@@ -1345,7 +1406,8 @@ private fun KeyCap(
                             keySpec.actionType == KeyActionType.SWITCH_LANGUAGE ||
                             keySpec.actionType == KeyActionType.EMOJI
                         ) {
-                            delay(380L)
+                            val holdMs = if (keySpec.actionType == KeyActionType.SWITCH_LANGUAGE) 650L else 380L
+                            delay(holdMs)
                             if (isActive) {
                                 longPressTriggered = true
                                 val altGlyph = keySpec.longPressLabel ?: keySpec.label
@@ -1370,10 +1432,11 @@ private fun KeyCap(
                                         change.position.x <= size.width + cancelSlopPx &&
                                         change.position.y >= -cancelSlopPx &&
                                         change.position.y <= size.height + cancelSlopPx
-                                releasedCleanly = withinSlop && !change.isConsumed
+                                releasedCleanly = withinSlop &&
+                                    (keySpec.actionType == KeyActionType.SWITCH_LANGUAGE || !change.isConsumed)
                                 break
                             }
-                            if (change.isConsumed) {
+                            if (change.isConsumed && keySpec.actionType != KeyActionType.SWITCH_LANGUAGE) {
                                 break
                             }
                         }
@@ -1490,24 +1553,29 @@ private fun KeyCap(
                         imageVector = Icons.Filled.Language,
                         contentDescription = null,
                         tint = fgColor,
-                        modifier = Modifier.size(if (isWideDevice) 16.dp else 14.dp)
-                    )
-                    if (!isNarrowPhone) {
-                        Spacer(modifier = Modifier.width(2.dp))
-                        val langSp = ((if (isWideDevice) 13.5f else 12.5f) * keyFontSize.labelScale)
-                            .coerceIn(10.5f, 14.5f)
-                        Text(
-                            text = keySpec.label,
-                            color = fgColor,
-                            style = TextStyle(
-                                fontFamily = if (keySpec.label == "မြန်") MyanmarFontFamily else PlusJakartaFontFamily,
-                                fontSize = langSp.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false)
-                            ),
-                            maxLines = 1
+                        modifier = Modifier.size(
+                            when {
+                                isWideDevice -> 16.dp
+                                isNarrowPhone -> 12.dp
+                                else -> 14.dp
+                            }
                         )
-                    }
+                    )
+                    Spacer(modifier = Modifier.width(if (isNarrowPhone) 1.5.dp else 2.dp))
+                    val langSp = ((if (isWideDevice) 13.5f else if (isNarrowPhone) 11f else 12.5f) * keyFontSize.labelScale)
+                        .coerceIn(10f, 14.5f)
+                    Text(
+                        text = keySpec.label,
+                        color = fgColor,
+                        style = TextStyle(
+                            fontFamily = if (keySpec.label == "မြန်") MyanmarFontFamily else PlusJakartaFontFamily,
+                            fontSize = langSp.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        ),
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
 
