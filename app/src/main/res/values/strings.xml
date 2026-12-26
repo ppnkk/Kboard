@@ -51,6 +51,8 @@
     <string name="tip_patsint_desc">Tap ္ directly on the main keyboard (no Shift needed) to stack the next consonant seamlessly.</string>
     <string name="privacy_badge_title">Zero Permissions · 100% Offline</string>
     <string name="privacy_badge_desc">Kboard requires zero Android permissions—no internet, no microphone, no storage, and no ads or trackers. Everything stays strictly on your device.</string>
+    <string name="action_privacy_policy">Privacy policy</string>
+    <string name="privacy_policy_url" translatable="false">https://ppnkk.github.io/Kboard/play-store/privacy-policy.html</string>
 
     <!-- Settings -->
     <string name="settings_title">Customize Keyboard</string>

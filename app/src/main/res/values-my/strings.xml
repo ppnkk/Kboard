@@ -51,6 +51,7 @@
     <string name="tip_patsint_desc">Shift နှိပ်ရန်မလိုဘဲ အဓိကခလုတ်များထဲမှ ္ ကို တိုက်ရိုက်နှိပ်၍ ပါဌ်ဆင့်စာလုံးများ အလွယ်တကူ ရိုက်နိုင်ပါသည်။</string>
     <string name="privacy_badge_title">Permission မလိုပါ · 100% Offline</string>
     <string name="privacy_badge_desc">Kboard သည် Android Permission တစ်ခုမျှ မတောင်းခံပါ—Internet၊ Microphone၊ Storage နှင့် ကြော်ငြာများ လုံးဝမပါဝင်ဘဲ သင့်ဖုန်းအတွင်း၌သာ လုံခြုံစွာ အလုပ်လုပ်ပါသည်။</string>
+    <string name="action_privacy_policy">Privacy Policy ဖတ်ရန်</string>
 
     <!-- Settings -->
     <string name="settings_title">Keyboard Settings</string>

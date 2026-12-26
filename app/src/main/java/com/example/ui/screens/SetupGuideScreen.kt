@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -56,6 +57,9 @@ fun SetupGuideScreen(
     onOpenImePicker: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val uriHandler = LocalUriHandler.current
+    val privacyPolicyUrl = stringResource(R.string.privacy_policy_url)
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -193,6 +197,15 @@ fun SetupGuideScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                         )
+                        // Opens in the device's browser, so Kboard itself needs no Internet permission
+                        FilledTonalButton(
+                            onClick = { runCatching { uriHandler.openUri(privacyPolicyUrl) } },
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .testTag("privacy_policy_button")
+                        ) {
+                            Text(text = stringResource(R.string.action_privacy_policy))
+                        }
                     }
                 }
             }
